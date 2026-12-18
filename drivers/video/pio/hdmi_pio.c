@@ -55,6 +55,7 @@
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "hstx_packet.h"
+#include "frank/video.h"
 #include "pico.h"
 #include "../pio_video_compat.h"
 #include "../hdmi_lane_order.h"
@@ -89,6 +90,8 @@
 
 #define ACTIVE_LINES 480
 #define TOTAL_LINES 525
+#define HDMI_PIO_PIXEL_HZ 25200000u   /* clk_sys / 10 at 252, the PIO divider follows (psxv_start) */
+#define HDMI_PIO_LINE_PIXELS 800u
 #define VSYNC_FIRST 490 /* 490, 491 */
 #define ROW_PIXELS 320  /* indices: each two output pixels */
 
@@ -196,9 +199,30 @@ static uint64_t guard12; /* the data island guard band on lanes 1 and 2 */
 
 /* packets sent from the IRQ, made at init */
 static hstx_packet_t pkt_acr, pkt_avi, pkt_aif;
-static uint32_t audio_accum, audio_step; /* samples, 16.16: 735 a frame */
+/* the line of the last ACR: one on an active line too, each ACR_ACTIVE_LINES
+ * (pico-speccy 79f52e7a: the blanking's ACRs alone leave 480 lines, 15 ms,
+ * without one, and some sinks drop the sound there; real sources send one a
+ * millisecond). Only a line with no packet takes it: no audio packet moves. */
+#ifndef ACR_ACTIVE_LINES
+#define ACR_ACTIVE_LINES 32
+#endif
+static uint32_t acr_last;
+#ifndef HDMI_PIO_AIF_ZERO
+#define HDMI_PIO_AIF_ZERO 1   /* the Audio InfoFrame's CT / SF / SS = 0 */
+#endif
+/* the credit, exact: a line adds rate x its pixels, a sample costs the pixel
+ * clock (no fraction rounded off: a step in 16.16 ran 4 ppm slow of the ACR,
+ * a sample every 5 s out of the sink's FIFO) */
+#define AUDIO_SAMPLE HDMI_PIO_PIXEL_HZ
+static uint32_t audio_accum, audio_step;
 static uint32_t audio_packets;           /* mod 48: the B flag */
 static uint32_t audio_prev;
+static uint32_t audio_cs;                /* IEC 60958 bits 24-27: the rate */
+/* hdmi_pio_set_audio_rate's packets, taken at the next blanking (prepare_line) */
+static hstx_packet_t pkt_acr_next, pkt_aif_next;
+static uint32_t audio_step_next, audio_cs_next;
+static volatile bool audio_rate_pending;
+static void take_audio_rate(void);
 
 extern uint8_t hstx_bch_table[256]; /* hstx_packet.c, in SRAM */
 
@@ -312,6 +336,10 @@ static void __not_in_flash_func(make_audio_packet)(hstx_packet_t *p) {
     p->header[0] = 0x02;
     p->header[1] = 0x0f;
     p->header[2] = audio_packets == 0 ? 0x10 : 0; /* B: a new 192-sample block */
+    /* the C bits: the channel status, a bit a frame of the 192-frame block
+     * (frames 4p..4p+3 here): 2 no copyright asserted, 24-27 the rate,
+     * 33 16-bit words (frank_video.c's LUT and HSTX send the same) */
+    const uint32_t cs = audio_packets == 0 ? 1u << 2 : audio_packets == 6 ? audio_cs : audio_packets == 8 ? 1u << 1 : 0;
     if (++audio_packets == 48) audio_packets = 0;
     uint8_t v = hstx_bch_table[p->header[0]];
     v = hstx_bch_table[p->header[1] ^ v];
@@ -325,7 +353,7 @@ static void __not_in_flash_func(make_audio_packet)(hstx_packet_t *p) {
         d[3] = 0;
         d[4] = (uint8_t)r;
         d[5] = (uint8_t)(r >> 8);
-        d[6] = (uint8_t)(parity8(d[1] ^ d[2]) << 3 | parity8(d[4] ^ d[5]) << 7);
+        d[6] = (uint8_t)((parity8(d[1] ^ d[2]) << 3 | parity8(d[4] ^ d[5]) << 7) ^ (cs >> k & 1 ? 0xCCu : 0u));
         uint8_t b = hstx_bch_table[0];
         for (int i = 1; i < 7; i++) b = hstx_bch_table[d[i] ^ b];
         d[7] = b;
@@ -548,7 +576,10 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
     int blank = line >= ACTIVE_LINES;
     int vs = line >= VSYNC_FIRST && line < VSYNC_FIRST + 2;
     uint32_t hv = vs ? 0 : 2; /* in the island: HSYNC asserted (low) */
-    if (line == ACTIVE_LINES) dvi_now = dvi_only;
+    if (line == ACTIVE_LINES) {
+        dvi_now = dvi_only;
+        if (audio_rate_pending) take_audio_rate();   /* ahead of the AVI / AIF lines: a frame's packets of one rate */
+    }
 
     /* the packet, if any: the info frames and the clock regeneration on
      * some blanking lines, audio as due */
@@ -562,13 +593,16 @@ static void __not_in_flash_func(prepare_line)(uint32_t line, uint32_t slot) {
     else if (blank && !vs && line == ACTIVE_LINES + 3)
         pkt = &pkt_aif;
     else if (blank && !vs && (line & 3) == 0)
-        pkt = &pkt_acr;
-    else if (audio_source && audio_accum >= 4u << 16) {
-        audio_accum -= 4u << 16;
+        pkt = &pkt_acr, acr_last = line;
+    else if (audio_source && audio_accum >= 4u * AUDIO_SAMPLE) {
+        audio_accum -= 4u * AUDIO_SAMPLE;
         make_audio_packet(&audio);
         pkt = &audio;
-    }
-    if (audio_accum > 8u << 16) audio_accum = 8u << 16; /* never a burst */
+    } else if (ACR_ACTIVE_LINES && !blank && (line < acr_last || line - acr_last >= ACR_ACTIVE_LINES))
+        pkt = &pkt_acr, acr_last = line;   /* (line < acr_last: a new frame) */
+    /* never a burst. No more than two lines in a row may take a packet ahead
+     * of the audio's (480, 481; 483, 484), or credit is lost here */
+    if (audio_accum > 8u * AUDIO_SAMPLE) audio_accum = 8u * AUDIO_SAMPLE;
 
     set_block(&b[0], dvi_now ? head_dvi[vs] : head[vs], 8, ctrl_quiet);
     if (pkt) {
@@ -796,6 +830,13 @@ static void pio_set_x(PIO pio, uint sm, uint32_t v) {
     pio_sm_exec(pio, sm, pio_encode_mov(pio_x, pio_isr));
 }
 
+/* a packet's BCH parity over n bytes (hstx_packet.c's table) */
+static uint8_t bch_n(const uint8_t *d, int n) {
+    uint8_t v = 0;
+    for (int i = 0; i < n; i++) v = hstx_bch_table[d[i] ^ v];
+    return v;
+}
+
 static void fill16(uint16_t *p, uint16_t v, int n) {
     while (n--) *p++ = v;
 }
@@ -845,11 +886,47 @@ static void make_tables(void) {
     memcpy(rest_active_dvi, rest_active, sizeof rest_active);
     fill16(rest_active_dvi + 49, IDX(E_BLANK), 5);
 
-    /* 44.1 kHz: ACR N 6272, CTS 28000 at 25.2 MHz; 640x480 is VIC 1 */
-    hstx_packet_set_acr(&pkt_acr, 6272, 28000);
+    /* 640x480 is VIC 1; 44.1 kHz until hdmi_pio_set_audio_rate */
     hstx_packet_set_avi_infoframe(&pkt_avi, 1, 0);
-    hstx_packet_set_audio_infoframe(&pkt_aif, 44100, 2, 16);
-    audio_step = (735u << 16) / TOTAL_LINES;
+    hdmi_pio_set_audio_rate(44100);
+}
+
+static void __not_in_flash_func(take_audio_rate)(void) {
+    pkt_acr = pkt_acr_next;
+    pkt_aif = pkt_aif_next;
+    audio_step = audio_step_next;
+    audio_cs = audio_cs_next;
+    audio_rate_pending = false;
+}
+
+/* the line is 800 pixels of 25.2 MHz (31.5 kHz, 60 Hz at 525): ACR N / CTS
+ * (6272 / 28000 at 44.1, 6144 / 25200 at 48, 4096 / 25200 at 32), the
+ * InfoFrame and the credit a line; applied at the next blanking */
+bool hdmi_pio_set_audio_rate(uint32_t hz) {
+    uint32_t n, cts;
+    if (!frank_hdmi_acr(HDMI_PIO_PIXEL_HZ, hz, &n, &cts)) return false;
+    while (audio_rate_pending) tight_loop_contents();
+    hstx_packet_set_acr(&pkt_acr_next, n, cts);
+    hstx_packet_set_audio_infoframe(&pkt_aif_next, hz, 2, 16);
+#if HDMI_PIO_AIF_ZERO
+    /* CT / SF / SS = 0, "refer to the stream header": what CEA-861 asks of
+     * HDMI LPCM (pico-speccy); the rate is in the ACR and the channel status */
+    pkt_aif_next.subpacket[0][1] = 0x01;   /* CC = 1: two channels */
+    pkt_aif_next.subpacket[0][2] = 0x00;
+    {
+        uint32_t sum = 0x84u + 0x01u + 0x0Au;
+        for (int i = 1; i <= 10; i++) sum += pkt_aif_next.subpacket[i / 7][i % 7];
+        pkt_aif_next.subpacket[0][0] = (uint8_t)(256u - (sum & 0xffu));
+    }
+    pkt_aif_next.header[3] = bch_n(pkt_aif_next.header, 3);
+    for (int j = 0; j < 4; j++) pkt_aif_next.subpacket[j][7] = bch_n(pkt_aif_next.subpacket[j], 7);
+#endif
+    audio_step_next = hz * HDMI_PIO_LINE_PIXELS;
+    audio_cs_next = frank_iec_rate_code(hz);
+    __dmb();
+    audio_rate_pending = true;
+    if (!running) take_audio_rate();   /* no line IRQ to take it yet */
+    return true;
 }
 
 void psxv_init(void) {
@@ -961,8 +1038,27 @@ void psxv_init(void) {
     prepare_line(1, 1);
 }
 
+/* DVI to HDMI while the output runs: the link dropped for a moment, so that
+ * the sink takes it anew. A sink that locked on the DVI picture (a warm
+ * restart: it never lost the clock) stayed in DVI and played no sound until
+ * its cable was put in again (a Xiaomi TV on Z0). The pins' output enables
+ * off for a quarter of a second, from before the frame that turns HDMI. */
+#ifndef HDMI_PIO_RELOCK_MS
+#define HDMI_PIO_RELOCK_MS 250
+#endif
+static void link_pins(bool on) {
+    for (int i = 0; i < 2; i++) gpio_set_oeover(PIN_CLK + i, on ? GPIO_OVERRIDE_NORMAL : GPIO_OVERRIDE_LOW);
+    for (int i = 0; i < 6; i++) gpio_set_oeover(PIN_DATA + i, on ? GPIO_OVERRIDE_NORMAL : GPIO_OVERRIDE_LOW);
+}
+
 void hdmi_pio_set_dvi(bool on) {
+    const bool relock = HDMI_PIO_RELOCK_MS && running && !on && dvi_only;
+    if (relock) link_pins(false);
     dvi_only = on;
+    if (relock) {
+        busy_wait_ms(HDMI_PIO_RELOCK_MS);   /* (more than a frame: HDMI lines by then) */
+        link_pins(true);
+    }
     if (!running) { /* before the start: the two lines made already too */
         dvi_now = on;
         prepare_line(0, 0);

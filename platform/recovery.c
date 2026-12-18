@@ -28,6 +28,9 @@
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
 #include "pico/bootrom.h"
+#if !PICO_RP2040
+#include "boot/picoboot_constants.h"
+#endif
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 
@@ -41,6 +44,10 @@ static volatile uint32_t __attribute__((section(".uninitialized_data"))) stall_p
 #define STALL_RING 24
 static volatile uint32_t __attribute__((section(".uninitialized_data"))) stall_ring[STALL_RING][2];
 static volatile uint32_t __attribute__((section(".uninitialized_data"))) stall_ring_n;
+/* the last run's stall, kept at this boot's start: the boot's own waits (no
+ * main loop yet) are stalls too and take the ring within half a second */
+static volatile uint32_t __attribute__((section(".uninitialized_data"))) stall_prev_ring[STALL_RING][2];
+static volatile uint32_t __attribute__((section(".uninitialized_data"))) stall_prev[4];   /* magic, PC, LR, the ring's count */
 static volatile uint32_t __attribute__((section(".uninitialized_data"))) crash_info[12];
 #define CRASH_HARDFAULT 0xDEADBEEFu
 #define CRASH_PANIC     0xDEADCAFEu
@@ -65,6 +72,27 @@ static volatile uint32_t __attribute__((section(".uninitialized_data"))) crash_i
 #endif
 
 static bool guard_on;   /* frank_boot_guard() ran this boot: scratch[0] is its */
+
+#if !PICO_RP2040
+/* The end of a reboot, all in RAM. Once the PSRAM is out of QPI mode and
+ * clk_sys and the flash timing are the boot ROM's, a fetch from flash read
+ * garbage now and then: the reboot faulted in watchdog_reboot() (a divide by
+ * zero, then a lockup) and the board stayed dead (frank-dos ~RST~, about 1
+ * in 3). The watchdog is triggered by its registers, as watchdog_reboot(0,
+ * 0, 0) would; BOOTSEL by the boot ROM, looked up before. */
+static void __attribute__((noreturn)) __no_inline_not_in_flash_func(reboot_tail)(bool bootsel, rom_reboot_fn rom_reboot) {
+    frank_psram_reset_to_spi();
+    frank_clocks_for_reboot();
+    if (bootsel) rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_BOOTSEL | REBOOT2_FLAG_NO_RETURN_ON_SUCCESS, 10, 0, 0);
+    hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
+    watchdog_hw->scratch[4] = 0;    /* (a plain boot, not to an address) */
+    hw_set_bits(&psm_hw->wdsel, PSM_WDSEL_BITS & ~(PSM_WDSEL_ROSC_BITS | PSM_WDSEL_XOSC_BITS));
+    hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_PAUSE_DBG0_BITS | WATCHDOG_CTRL_PAUSE_DBG1_BITS |
+                                          WATCHDOG_CTRL_PAUSE_JTAG_BITS);
+    hw_set_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_TRIGGER_BITS);
+    while (1) __asm__ volatile("nop");
+}
+#endif
 
 void __attribute__((noreturn)) frank_reboot(bool bootsel) {
     fflush(stdout);
@@ -99,11 +127,16 @@ void __attribute__((noreturn)) frank_reboot(bool bootsel) {
      * plenty of them (frank-silenthill: ~BOOT~ in the game). */
     xip_cache_clean_all();
 #endif
+#if PICO_RP2040
     frank_psram_reset_to_spi();
     frank_clocks_for_reboot();
     if (bootsel) reset_usb_boot(0, 0);
     watchdog_reboot(0, 0, 10);
     while (1) tight_loop_contents();
+#else
+    /* the boot ROM's reboot looked up now, while the flash still reads */
+    reboot_tail(bootsel, (rom_reboot_fn)rom_func_lookup_inline(ROM_FUNC_REBOOT));
+#endif
 }
 
 void __attribute__((noreturn)) frank_reboot_clean(bool bootsel) {
@@ -345,6 +378,14 @@ void frank_watchdog_feed(void) {
     if (watchdog_on) watchdog_update();
 }
 
+/* a firmware whose long runs (a menu, a disk image unpacked, an archive
+ * extracted) cannot feed it: no watchdog from here on, the stall watcher only
+ * records (pico-amiga, after frank_boot_ok()) */
+void frank_watchdog_stop(void) {
+    watchdog_on = false;
+    watchdog_disable();
+}
+
 void frank_crumb(uint32_t stage, uint32_t arg) {
     crumbs[0] = CRUMB_MAGIC;
     crumbs[1] = stage;
@@ -461,6 +502,12 @@ static void __attribute__((naked, section(".time_critical.prof1_isr"))) prof1_is
 }
 
 void frank_stall_watch_start(void) {
+    if (stall_pc[0] == 0x57A11000u) {
+        stall_prev[0] = stall_pc[0], stall_prev[1] = stall_pc[1], stall_prev[2] = stall_pc[2];
+        stall_prev[3] = stall_ring_n <= STALL_RING ? stall_ring_n : 0;
+        for (int i = 0; i < STALL_RING; i++)
+            stall_prev_ring[i][0] = stall_ring[i][0], stall_prev_ring[i][1] = stall_ring[i][1];
+    }
     stall_pc[0] = 0;
     stall_seen_tick = crumbs[3];
 #if PICO_RP2040
@@ -498,6 +545,11 @@ void frank_prof_core1_init(void) {
 
 void frank_prof_pairs(bool on) { prof_pairs = on; }
 
+void frank_prof_buffer(void *mem) {
+    if (prof_buf && prof_n < PROF_SAMPLES) return;   /* not under a running sampler */
+    prof_buf = (uint32_t *)mem;
+}
+
 void frank_prof_start(uint32_t us) {
 #if PICO_RP2040
     if (stall_alarm < 0) {
@@ -531,6 +583,13 @@ void frank_prof_start_core1(uint32_t us) {
     sample1_us = us;
     prof_core1 = true;
     FRANK_RECOVERY_TIMER->alarm[PROF1_ALARM] = FRANK_RECOVERY_TIMER->timerawl + us;
+}
+
+void frank_prof_stop(void) {
+    prof_core1 = false;
+    sample_us = STALL_US;
+    stall_div = 0;
+    prof_n = PROF_SAMPLES + 1;   /* nothing taken, nothing to dump, until the next start */
 }
 
 bool frank_prof_dump_if_done(void) {
@@ -595,7 +654,15 @@ void frank_safe_mode_if_hung(void) {
 #define FRANK_CORE1_STACK (16 * 1024)
 #endif
 #endif
+/* FRANK_CORE1_STACK_SECTION: the stack in a section of the firmware's choosing
+ * instead of .bss - ".scratch_y.core1_stack" puts 4 KB of it in SCRATCH_Y, a
+ * bank nothing else uses (pico-amiga: 4 KB of main RAM back for its heap).
+ * Not SCRATCH_X: the HSTX scanout's IRQ code runs from there. */
+#ifdef FRANK_CORE1_STACK_SECTION
+static uint32_t __attribute__((section(FRANK_CORE1_STACK_SECTION))) core1_stack[FRANK_CORE1_STACK / 4];
+#else
 static uint32_t core1_stack[FRANK_CORE1_STACK / 4];
+#endif
 
 void frank_launch_core1(void (*entry)(void)) {
     for (unsigned i = 0; i < FRANK_CORE1_STACK / 4; i++) core1_stack[i] = 0x57AC57ACu;

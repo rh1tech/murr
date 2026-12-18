@@ -19,6 +19,9 @@ static uint32_t audio_sample_accum = 0; // Fixed-point accumulator
 static uint32_t cached_v_total_lines = 525;
 #define DEFAULT_SAMPLES_PER_FRAME (48000 / 60)
 static uint32_t samples_per_line_fp = (DEFAULT_SAMPLES_PER_FRAME << 16) / 525;
+/* what a sample costs of the credit: 1.0 in 16.16, or the pixel clock when
+ * the line's step is exact (hstx_di_queue_set_credit) */
+static uint32_t audio_sample_cost = 1u << 16;
 
 // Limit accumulator to avoid overflow if we run dry.
 // Clamping to 1 packet (plus a tiny margin is implicit) ensures we don't burst.
@@ -40,6 +43,7 @@ void hstx_di_queue_set_sample_rate(uint32_t sample_rate)
 {
     uint32_t samples_per_frame = sample_rate / 60;
     samples_per_line_fp = (samples_per_frame << 16) / cached_v_total_lines;
+    audio_sample_cost = 1u << 16;
 }
 
 void hstx_di_queue_set_v_total(uint32_t v_total)
@@ -50,6 +54,18 @@ void hstx_di_queue_set_v_total(uint32_t v_total)
 void hstx_di_queue_set_samples_per_line_fp(uint32_t value)
 {
     samples_per_line_fp = value;
+    audio_sample_cost = 1u << 16;
+}
+
+/* the credit, exact: a line adds `step` (rate x its pixels), a sample costs
+ * `cost` (the pixel clock). A step in 16.16 rounded down ran some ppm slow of
+ * the ACR: a sample every few seconds out of the sink's FIFO (hdmi_pio
+ * 8f18089: the sound dropping on a Xiaomi TV). */
+void hstx_di_queue_set_credit(uint32_t step, uint32_t cost)
+{
+    samples_per_line_fp = step;
+    audio_sample_cost = cost;
+    audio_sample_accum = 0;
 }
 
 bool hstx_di_queue_push(const hstx_data_island_t *island)
@@ -93,6 +109,13 @@ static volatile bool audio_island_used;
  * the B flag (a new 192-sample block: every 48 packets): [1] has it */
 static uint32_t audio_tmpl[2][HSTX_DATA_ISLAND_WORDS];
 static uint32_t audio_packets; /* mod 48 */
+/* IEC 60958-3 channel status bits 24-27, the rate (psx_video sets it) */
+static volatile uint32_t audio_rate_code;
+
+void hstx_di_queue_set_rate_code(uint32_t code)
+{
+    audio_rate_code = code & 0xf;
+}
 
 hstx_audio_source_t hstx_di_queue_get_audio_source(void)
 {
@@ -125,12 +148,17 @@ static inline uint32_t parity8(uint32_t v)
     return (0x6996u >> (v & 0xf)) & 1;
 }
 
-/* frank-castle: the source hands over the packet's 4 frames (44.1 kHz, no
- * interpolation as frank-quake2's 11025 Hz source needed) */
+/* frank-castle: the source hands over the packet's 4 frames (at the rate,
+ * no interpolation as frank-quake2's 11025 Hz source needed). The C bits
+ * carry the IEC 60958 channel status, one bit a frame of the 192-frame block
+ * (the same in both channels): 2 (no copyright asserted), 24-27 (the rate),
+ * 33 (16-bit words), the LUT's set; packet p holds frames 4p..4p+3. */
 static void __no_inline_not_in_flash_func(make_audio_packet)(void)
 {
     uint32_t frames[4];
     audio_source(frames);
+    const uint32_t p = audio_packets;
+    const uint32_t cs = p == 0 ? 1u << 2 : p == 6 ? audio_rate_code : p == 8 ? 1u << 1 : 0;
 
     uint8_t sp[4][8];
     for (int k = 0; k < 4; k++) {
@@ -142,7 +170,7 @@ static void __no_inline_not_in_flash_func(make_audio_packet)(void)
         d[3] = 0;
         d[4] = (uint8_t)(f >> 16);
         d[5] = (uint8_t)(f >> 24);
-        d[6] = (uint8_t)(parity8(d[1] ^ d[2]) << 3 | parity8(d[4] ^ d[5]) << 7);
+        d[6] = (uint8_t)((parity8(d[1] ^ d[2]) << 3 | parity8(d[4] ^ d[5]) << 7) ^ (cs >> k & 1 ? 0xCCu : 0u));
         uint8_t v = hstx_bch_table[0];
         for (int i = 1; i < 7; i++) v = hstx_bch_table[d[i] ^ v];
         d[7] = v;
@@ -182,8 +210,9 @@ void __not_in_flash_func(hstx_di_queue_post)(void)
 const uint32_t *__scratch_x("") hstx_di_queue_get_audio_packet(void)
 {
     // Check if it's time to send a 4-sample audio packet (every ~2.6 lines)
-    if (audio_sample_accum >= (4 << 16)) {
-        audio_sample_accum -= (4 << 16);
+    const uint32_t four = 4u * audio_sample_cost;
+    if (audio_sample_accum >= four) {
+        audio_sample_accum -= four;
         if (audio_source) {
             audio_island_used = true; /* copied into the line at once */
             return audio_island.words;

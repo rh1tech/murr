@@ -65,6 +65,7 @@ _frank_board_get(FRANK_BOARD_CONSOLE_DEFAULT console default)
 _frank_board_get(FRANK_BOARD_VIDEO_BACKEND video hdmi backend)
 _frank_board_get(FRANK_BOARD_VGA_BASE video vga base)
 _frank_board_get(FRANK_BOARD_COMPOSITE_BASE video composite base)
+_frank_board_get(FRANK_BOARD_TFT_CS video tft cs)
 _frank_board_get(FRANK_BOARD_SD_MODE sd mode)
 _frank_board_get(FRANK_BOARD_SD_SPI_FALLBACK_DAT3 sd_spi_fallback dat3)
 _frank_board_get(FRANK_BOARD_USB_NATIVE usb native)
@@ -85,6 +86,12 @@ endif()
 
 _frank_board_get(FRANK_BOARD_PIO_USB_DP usb pio_usb_dp)
 _frank_board_get(FRANK_BOARD_PIO_PIO_USB pio pio_usb)
+# -DFRANK_PIO_PIO_USB=n: the firmware's own PIO for PIO-USB (as the C headers'
+# FRANK_PIO_<driver> overrides): one whose other drivers it has moved away, so
+# PS/2 can stay where the board file has both on one PIO.
+if(DEFINED FRANK_PIO_PIO_USB AND NOT "${FRANK_PIO_PIO_USB}" STREQUAL "")
+    set(FRANK_BOARD_PIO_PIO_USB ${FRANK_PIO_PIO_USB})
+endif()
 _frank_board_get(_ps2 ps2 kbd_clk)
 _frank_board_get(_nes nespad clk)
 set(FRANK_BOARD_HAS_PS2 OFF)

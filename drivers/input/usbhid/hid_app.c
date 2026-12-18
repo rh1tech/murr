@@ -22,6 +22,54 @@
 #include "hardware/gpio.h"
 #if CFG_TUH_RPI_PIO_USB
 #include "pio_usb.h"
+#if CFG_TUH_RPI_PIO_USB && !PICO_RP2040
+#include "pio_usb_ll.h"   /* PIO_USB_ROOT_PORT */
+#include "hardware/irq.h"
+#include "hardware/timer.h"
+#include "hardware/structs/timer.h"
+/* The PIO-USB frame (the SOF and the frame's transactions) from a timer alarm
+ * of its own, the handler in SRAM, above the other timers' priority - not from
+ * the SDK's alarm pool. That dispatcher is flash code behind interrupts of its
+ * own priority: in a firmware whose XIP cache is kept busy (pico-amiga: the
+ * guest's RAM is PSRAM on the same cache, and a 1 kHz audio alarm beside it)
+ * the SOF came tens of microseconds early or late from one frame to the next.
+ * A device on the port itself does not mind; a hub times the end of the frame
+ * from the SOFs, saw the device behind it answer across that point and
+ * disabled its port about a second after the device was configured (Z0, a
+ * 214b:7250 hub: port status 0x0101, C_PORT_ENABLE). TIMER1: alarm 0 is the
+ * stall watch, 1 the profiler, 3 the flash keep-alive (frank_input.c), whose
+ * BASEPRI 0x20 holds this one off while the flash is written.
+ *
+ * With a device on the port the alarm comes USB_FRAME_LEAD_US before the frame
+ * and the handler waits for the timer's tick: the interrupt's own latency (an
+ * instruction held by a PSRAM or flash read, a section with interrupts off)
+ * stays out of the SOF's time. 1% of the core, and only then. */
+#define USB_FRAME_ALARM 2
+#define USB_FRAME_IRQ TIMER1_IRQ_2
+#define USB_FRAME_LEAD_US 10u
+static uint32_t usb_frame_target;   /* the next frame's time */
+
+static void __not_in_flash_func(usb_frame_isr)(void) {
+    timer1_hw->intr = 1u << USB_FRAME_ALARM;
+    const uint32_t t = usb_frame_target;
+    const uint32_t lead = PIO_USB_ROOT_PORT(0)->connected ? USB_FRAME_LEAD_US : 0u;
+    usb_frame_target += 1000u;
+    if ((int32_t)(usb_frame_target - lead - timer1_hw->timerawl) <= 100) usb_frame_target = timer1_hw->timerawl + 1000u;
+    timer1_hw->alarm[USB_FRAME_ALARM] = usb_frame_target - lead;
+    while ((int32_t)(timer1_hw->timerawl - t) < 0) continue;   /* at most the lead */
+    pio_usb_host_frame();
+}
+
+static void usb_frame_start(void) {
+    irq_set_exclusive_handler(USB_FRAME_IRQ, usb_frame_isr);
+    irq_set_priority(USB_FRAME_IRQ, 0x40);
+    usb_frame_target = timer1_hw->timerawl + 1000u;
+    timer1_hw->intr = 1u << USB_FRAME_ALARM;
+    hw_set_bits(&timer1_hw->inte, 1u << USB_FRAME_ALARM);
+    timer1_hw->alarm[USB_FRAME_ALARM] = usb_frame_target;
+    irq_set_enabled(USB_FRAME_IRQ, true);
+}
+#endif
 #endif
 #include "usbhid.h"
 #include "hid_rip.h"
@@ -173,11 +221,212 @@ static uint8_t kbd_state_daddr[CFG_TUH_HID];
 static uint8_t kbd_state_buf[CFG_TUH_HID][1 + sizeof(hid_keyboard_report_t)];
 static uint8_t kbd_report_id[CFG_TUH_HID];
 
-static void kbd_report(uint8_t instance, hid_keyboard_report_t const *report) {
+static bool kbd_state_pending[CFG_TUH_HID];   /* that GET_REPORT is in flight */
+
+/* TinyUSB's TU_ASSERT (tusb_config.h CFG_TUSB_DEBUG_BREAKPOINT): counted, never a
+ * halt under a debugger; the count is printed by the status line. */
+volatile uint32_t usbhid_tusb_asserts;
+void usbhid_tusb_assert_hook(void) { usbhid_tusb_asserts++; }
+
+/* A 32-bit millisecond clock from the 64-bit timer: time_us_32() / 1000 wraps at
+ * 4294967, and the wrap-safe (now - then) comparisons below would break there
+ * (pico-speccy: a long session's auto-repeat bug came back every 71.6 min). */
+static inline uint32_t kbd_now_ms(void) { return (uint32_t)(time_us_64() / 1000u); }
+
+/* ---- stuck-key recovery for boot keyboards (pico-speccy's, hw-tuned 2026-07..09) ----
+ * A keyboard reports its state only when it changes: lose the report carrying a
+ * release and the key stays down. GET_REPORT returns the current state, so while
+ * we believe a key is held and the interrupt pipe has been silent for
+ * KBD_RESYNC_SILENCE_MS, the keyboard is asked, and only the keys it no longer
+ * reports are released; a resync never presses one. Trust is earned and lost:
+ *  - a probe while idle must answer the all-idle boot report, or the resync is off
+ *    for the device (a Rapoo answered junk that typed a phantom '7' for ever);
+ *  - a release is acted on only once a reply has confirmed a key we believe held
+ *    (a device answering idle from a cache released every hold after 400 ms),
+ *    the verdict expiring after KBD_LIVE_TTL_MS without a new confirmation;
+ *  - a release needs KBD_IDLE_STREAK_MIN such replies in a row; an unproven device
+ *    only releases a hold silent for KBD_RESYNC_UNPROVEN_MS;
+ *  - a released key back on the interrupt pipe within KBD_RELEASE_RECHECK_MS
+ *    revokes the verdict; a reply overtaken by an interrupt report is dropped.
+ * One keyboard interface is followed: the last one that reported. */
+#define KBD_RESYNC_SILENCE_MS 400
+#define KBD_PROBE_SILENCE_MS 1000
+#define KBD_RESYNC_UNPROVEN_MS 5000
+#define KBD_LIVE_TTL_MS 60000
+#define KBD_IDLE_STREAK_MIN 2
+#define KBD_RELEASE_RECHECK_MS 1000
+static uint8_t kbd_rs_daddr, kbd_rs_inst = 0xFF;
+static uint8_t kbd_rs_buf[8];
+static bool kbd_rs_busy, kbd_rs_probing, kbd_rs_verified, kbd_rs_off, kbd_rs_live;
+static uint8_t kbd_rs_fails, kbd_rs_streak;
+static uint32_t kbd_rs_last_ms, kbd_rs_live_ms, kbd_rs_hold_ms;
+static uint32_t kbd_rs_seq, kbd_rs_seq_asked;
+static bool kbd_rs_rel_armed;
+static uint32_t kbd_rs_rel_ms;
+static uint8_t kbd_rs_rel_mod, kbd_rs_rel_keys[6];
+static uint32_t kbd_rs_fixes, kbd_rs_stale, kbd_rs_unproven, kbd_rs_demoted;
+
+static hid_keyboard_report_t *kbd_rs_prev(void) {
+    return kbd_rs_inst < CFG_TUH_HID ? &kbd_prev[kbd_rs_inst] : &prev_kbd_report;
+}
+static bool kbd_has_key(hid_keyboard_report_t const *r) {
+    if (r->modifier) return true;
+    for (int i = 0; i < 6; i++)
+        if (r->keycode[i]) return true;
+    return false;
+}
+static bool kbd_rs_live_ok(void) {
+    return kbd_rs_live && (uint32_t)(kbd_now_ms() - kbd_rs_live_ms) < KBD_LIVE_TTL_MS;
+}
+static void kbd_rs_reset(void) {
+    kbd_rs_busy = kbd_rs_probing = kbd_rs_verified = kbd_rs_off = kbd_rs_live = false;
+    kbd_rs_fails = kbd_rs_streak = 0;
+    kbd_rs_rel_armed = false;
+}
+
+/* Every keyboard report goes through here: the previous report of its interface,
+ * and the resync's bookkeeping when it is the followed one. */
+static void kbd_report(uint8_t daddr, uint8_t instance, hid_keyboard_report_t const *report) {
     hid_keyboard_report_t *prev = instance < CFG_TUH_HID ? &kbd_prev[instance] : &prev_kbd_report;
+    if (daddr && instance < CFG_TUH_HID) {
+        if (kbd_rs_daddr != daddr || kbd_rs_inst != instance) kbd_rs_reset();   /* another device: unproven */
+        kbd_rs_daddr = daddr;
+        kbd_rs_inst = instance;
+        if (kbd_rs_rel_armed) {   /* a key released on a reply coming back: the reply was wrong */
+            if ((uint32_t)(kbd_now_ms() - kbd_rs_rel_ms) >= KBD_RELEASE_RECHECK_MS) {
+                kbd_rs_rel_armed = false;
+            } else {
+                bool back = (report->modifier & kbd_rs_rel_mod) != 0;
+                for (int i = 0; i < 6 && !back; i++)
+                    for (int k = 0; k < 6; k++)
+                        if (report->keycode[i] && report->keycode[i] == kbd_rs_rel_keys[k]) { back = true; break; }
+                if (back) {
+                    kbd_rs_rel_armed = false;
+                    if (kbd_rs_live) {
+                        kbd_rs_live = false;
+                        kbd_rs_demoted++;
+                        printf("USB keyboard: a released key came back, GET_REPORT no longer trusted (%lu)\n",
+                               (unsigned long)kbd_rs_demoted);
+                    }
+                }
+            }
+        }
+        kbd_rs_last_ms = kbd_now_ms();
+        kbd_rs_seq++;
+        kbd_rs_streak = 0;
+    }
+    const bool was_held = kbd_has_key(prev);
     process_kbd_report(report, prev);
     *prev = *report;
     prev_kbd_report = *report;
+    if (daddr && instance == kbd_rs_inst && !was_held && kbd_has_key(prev)) kbd_rs_hold_ms = kbd_now_ms();
+}
+
+static void kbd_rs_tick(void) {
+    if (kbd_rs_off || kbd_rs_busy || kbd_rs_inst >= CFG_TUH_HID) return;
+    if (kbd_state_daddr[kbd_rs_inst] || kbd_state_pending[kbd_rs_inst]) return;   /* the mount's ask first */
+    const bool held = kbd_has_key(kbd_rs_prev());
+    const uint32_t silent = (uint32_t)(kbd_now_ms() - kbd_rs_last_ms);
+    if (!kbd_rs_verified) {   /* the trust probe: only while nothing is held */
+        if (held || silent < KBD_PROBE_SILENCE_MS) return;
+    } else if (!held || silent < KBD_RESYNC_SILENCE_MS) {
+        return;
+    }
+    memset(kbd_rs_buf, 0, sizeof(kbd_rs_buf));
+    kbd_rs_seq_asked = kbd_rs_seq;
+    if (tuh_hid_get_report(kbd_rs_daddr, kbd_rs_inst, 0, HID_REPORT_TYPE_INPUT, kbd_rs_buf, sizeof(kbd_rs_buf))) {
+        kbd_rs_busy = true;
+        kbd_rs_probing = !kbd_rs_verified;
+    } else if (++kbd_rs_fails >= 5) {
+        kbd_rs_off = true;
+        printf("USB keyboard: GET_REPORT unavailable, stuck-key resync off\n");
+        if (kbd_rs_verified) {   /* at least kick the interrupt endpoint */
+            tuh_hid_receive_abort(kbd_rs_daddr, kbd_rs_inst);
+            tuh_hid_receive_report(kbd_rs_daddr, kbd_rs_inst);
+        }
+    }
+}
+
+static void kbd_rs_reply(uint16_t len) {
+    const bool probing = kbd_rs_probing;
+    kbd_rs_busy = kbd_rs_probing = false;
+    if (len < sizeof(hid_keyboard_report_t)) {   /* stalled or failed */
+        if (++kbd_rs_fails >= 5) {
+            kbd_rs_off = true;
+            printf("USB keyboard: GET_REPORT refused, stuck-key resync off\n");
+        }
+        return;
+    }
+    kbd_rs_fails = 0;
+    hid_keyboard_report_t *prev = kbd_rs_prev();
+    hid_keyboard_report_t const *now = (hid_keyboard_report_t const *)kbd_rs_buf;
+    if (probing) {
+        if (kbd_has_key(prev)) return;   /* a key came meanwhile: inconclusive */
+        if (!kbd_has_key(now)) {
+            kbd_rs_verified = true;
+            printf("USB keyboard: GET_REPORT probe clean, stuck-key resync on\n");
+        } else {
+            kbd_rs_off = true;
+            printf("USB keyboard: GET_REPORT junk while idle (%02X %02X %02X %02X %02X %02X %02X %02X), resync off\n",
+                   kbd_rs_buf[0], kbd_rs_buf[1], kbd_rs_buf[2], kbd_rs_buf[3], kbd_rs_buf[4], kbd_rs_buf[5],
+                   kbd_rs_buf[6], kbd_rs_buf[7]);
+        }
+        return;
+    }
+    if (kbd_rs_seq != kbd_rs_seq_asked) {   /* overtaken by an interrupt report */
+        kbd_rs_stale++;
+        kbd_rs_last_ms = kbd_now_ms();
+        return;
+    }
+    /* release only: what we believe held AND the device still reports */
+    hid_keyboard_report_t merged;
+    memset(&merged, 0, sizeof(merged));
+    merged.modifier = prev->modifier & now->modifier;
+    bool confirms = merged.modifier != 0;
+    for (int i = 0, n = 0; i < 6; i++) {
+        if (!prev->keycode[i]) continue;
+        for (int k = 0; k < 6; k++)
+            if (now->keycode[k] == prev->keycode[i]) {
+                merged.keycode[n++] = prev->keycode[i];
+                confirms = true;
+                break;
+            }
+    }
+    if (confirms) {
+        if (!kbd_rs_live_ok()) printf("USB keyboard: GET_REPORT reports live state, releases trusted\n");
+        kbd_rs_live = true;
+        kbd_rs_live_ms = kbd_now_ms();
+        kbd_rs_streak = 0;
+    }
+    if (memcmp(&merged, prev, sizeof(merged)) != 0) {
+        if (kbd_rs_streak < 0xFF) kbd_rs_streak++;
+        if (kbd_rs_streak < KBD_IDLE_STREAK_MIN ||
+            (!kbd_rs_live_ok() && (uint32_t)(kbd_now_ms() - kbd_rs_hold_ms) < KBD_RESYNC_UNPROVEN_MS)) {
+            kbd_rs_unproven++;
+            kbd_rs_last_ms = kbd_now_ms();   /* ask again after the normal interval */
+            return;
+        }
+        kbd_rs_rel_mod = (uint8_t)(prev->modifier & ~merged.modifier);
+        memset(kbd_rs_rel_keys, 0, sizeof(kbd_rs_rel_keys));
+        for (int i = 0, n = 0; i < 6; i++) {
+            uint8_t kc = prev->keycode[i];
+            if (!kc) continue;
+            bool still = false;
+            for (int k = 0; k < 6; k++)
+                if (merged.keycode[k] == kc) still = true;
+            if (!still) kbd_rs_rel_keys[n++] = kc;
+        }
+        kbd_rs_rel_ms = kbd_now_ms();
+        kbd_rs_rel_armed = true;
+        kbd_rs_streak = 0;
+        kbd_rs_fixes++;
+        printf("USB keyboard: keys resynced by GET_REPORT (%lu, stale %lu)\n", (unsigned long)kbd_rs_fixes,
+               (unsigned long)kbd_rs_stale);
+        process_kbd_report(&merged, prev);
+        *prev = merged;
+        prev_kbd_report = merged;
+    }
+    kbd_rs_last_ms = kbd_now_ms();
 }
 
 //--------------------------------------------------------------------
@@ -258,6 +507,10 @@ void usbhid_mouse_report(void) {
     printf("USB mouse pending: dx %d dy %d buttons %d motion %d; host %s\n", cumulative_dx, cumulative_dy,
            current_buttons, mouse_has_motion, frank_usb_dead() ? "OFF (the guard)" : "on");
     printf("USB host: restarted %lu times (hung enumerations)\n", (unsigned long)host_resets);
+    printf("USB HID: TU_ASSERTs %lu; keyboard resync %s%s, fixed %lu, "
+           "unproven %lu, stale %lu, demoted %lu\n", (unsigned long)usbhid_tusb_asserts, kbd_rs_off ? "off" : kbd_rs_verified ? "on" : "unverified",
+           kbd_rs_live_ok() ? " (live)" : "", (unsigned long)kbd_rs_fixes, (unsigned long)kbd_rs_unproven,
+           (unsigned long)kbd_rs_stale, (unsigned long)kbd_rs_demoted);
     printf("USB host: task ran %lu times, USBCTRL_IRQ %s, INTS 0x%08lx INTE 0x%08lx SIE_STATUS 0x%08lx\n",
            (unsigned long)usbhid_task_calls, irq_is_enabled(USBCTRL_IRQ) ? "enabled" : "DISABLED",
            (unsigned long)usb_hw->ints, (unsigned long)usb_hw->inte, (unsigned long)usb_hw->sie_status);
@@ -581,7 +834,7 @@ static void process_generic_report(uint8_t dev_addr, uint8_t instance, uint8_t c
     if (rpt_info->usage_page == HID_USAGE_PAGE_DESKTOP) {
         switch (rpt_info->usage) {
             case HID_USAGE_DESKTOP_KEYBOARD:
-                kbd_report(instance, (hid_keyboard_report_t const *)report);
+                kbd_report(dev_addr, instance, (hid_keyboard_report_t const *)report);
                 break;
             case HID_USAGE_DESKTOP_MOUSE:
                 // the layout wants the report id back (the composite branch above stripped it)
@@ -724,7 +977,12 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
 
     static const hid_keyboard_report_t none;
     if (instance < CFG_TUH_HID && memcmp(&kbd_prev[instance], &none, sizeof(none)))
-        kbd_report(instance, &none);   /* a keyboard unplugged with keys down: released */
+        kbd_report(0, instance, &none);   /* a keyboard unplugged with keys down: released */
+    if (instance < CFG_TUH_HID) kbd_state_pending[instance] = false;
+    if (instance == kbd_rs_inst && dev_addr == kbd_rs_daddr) {   /* nothing to ask until a keyboard reports */
+        kbd_rs_inst = 0xFF;
+        kbd_rs_reset();
+    }
     if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) {
         keyboard_connected = 0;
         printf("USB keyboard disconnected\n");
@@ -772,7 +1030,7 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
             }
             if (len < sizeof(hid_keyboard_report_t))
                 break;
-            kbd_report(instance, (hid_keyboard_report_t const *)report);
+            kbd_report(dev_addr, instance, (hid_keyboard_report_t const *)report);
             break;
         }
 
@@ -824,6 +1082,9 @@ void usbhid_init(void) {
     int ch = dma_claim_unused_channel(true);
     dma_channel_unclaim(ch);
     pio_cfg.tx_ch = (uint8_t)ch;
+#if !PICO_RP2040
+    pio_cfg.skip_alarm_pool = true;   /* usb_frame_start() below */
+#endif
     tuh_configure(BOARD_TUH_RHPORT, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
     printf("USB host on PIO-USB: D+ GPIO%d, D- GPIO%d, PIO%d\n", PIO_USB_DP_PIN, PIO_USB_DP_PIN + 1, PIO_USB_PIO);
 #endif
@@ -834,6 +1095,9 @@ void usbhid_init(void) {
 #endif
     // Initialize TinyUSB Host
     host_init(BOARD_TUH_RHPORT);
+#if CFG_TUH_RPI_PIO_USB && !PICO_RP2040
+    usb_frame_start();
+#endif
 
     // Clear state
     memset(&prev_kbd_report, 0, sizeof(prev_kbd_report));
@@ -891,17 +1155,24 @@ static void kbd_state_ask(void) {
         }
         bool rp = tuh_hid_get_protocol(a, (uint8_t)i) == HID_PROTOCOL_REPORT;
         uint8_t id = rp ? kbd_report_id[i] : 0;
+        if (kbd_rs_busy && kbd_rs_inst == i) continue;   /* the control pipe is the resync's now */
         if (tuh_hid_get_report(a, (uint8_t)i, id, HID_REPORT_TYPE_INPUT, kbd_state_buf[i],
-                               (uint16_t)(sizeof(hid_keyboard_report_t) + (id ? 1 : 0))))
+                               (uint16_t)(sizeof(hid_keyboard_report_t) + (id ? 1 : 0)))) {
             kbd_state_daddr[i] = 0;
+            kbd_state_pending[i] = true;
+        }
     }
 }
 
 void tuh_hid_get_report_complete_cb(uint8_t dev_addr, uint8_t idx, uint8_t report_id, uint8_t report_type,
                                     uint16_t len) {
-    (void)dev_addr;
     (void)report_type;
     if (idx >= CFG_TUH_HID) return;
+    if (!kbd_state_pending[idx]) {   /* not the mount's ask: the stuck-key resync's */
+        if (kbd_rs_busy && dev_addr == kbd_rs_daddr && idx == kbd_rs_inst) kbd_rs_reply(len);
+        return;
+    }
+    kbd_state_pending[idx] = false;
     const uint8_t *r = kbd_state_buf[idx];
     if (report_id) {   /* the reply starts with the ID */
         if (!len || r[0] != report_id) return;
@@ -909,7 +1180,7 @@ void tuh_hid_get_report_complete_cb(uint8_t dev_addr, uint8_t idx, uint8_t repor
         len--;
     }
     if (len < sizeof(hid_keyboard_report_t)) return;   /* stalled, or short: nothing known */
-    kbd_report(idx, (hid_keyboard_report_t const *)r);
+    kbd_report(dev_addr, idx, (hid_keyboard_report_t const *)r);
 }
 
 /* An interface with no receive request in flight (the one at mount not
@@ -962,6 +1233,12 @@ void usbhid_task(void) {
     rx_rearm_idle();
     kbd_state_ask();
     enum_watchdog();
+    static uint32_t tick_ms;   /* the keyboard resync: every 150 ms */
+    const uint32_t now = kbd_now_ms();
+    if ((uint32_t)(now - tick_ms) >= 150) {
+        tick_ms = now;
+        kbd_rs_tick();
+    }
 }
 
 int usbhid_keyboard_connected(void) {

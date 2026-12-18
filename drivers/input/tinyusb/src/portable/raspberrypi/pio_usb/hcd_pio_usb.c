@@ -130,7 +130,12 @@ bool hcd_edpt_open(uint8_t rhport, uint8_t dev_addr, tusb_desc_endpoint_t const 
   bool const need_pre = (bus_info.hub_addr && bus_info.speed == TUSB_SPEED_LOW);
 
   uint8_t const pio_rhport = RHPORT_PIO(rhport);
-  return pio_usb_host_endpoint_open(pio_rhport, dev_addr, (uint8_t const *) desc_ep, need_pre);
+  if (!pio_usb_host_endpoint_open(pio_rhport, dev_addr, (uint8_t const *) desc_ep, need_pre)) {
+    return false;
+  }
+  // frank-sdk: the no-response watchdog watches the root port's own device only
+  pio_usb_host_endpoint_behind_hub(pio_rhport, dev_addr, desc_ep->bEndpointAddress, bus_info.hub_addr != 0);
+  return true;
 }
 
 bool hcd_edpt_close(uint8_t rhport, uint8_t daddr, uint8_t ep_addr) {

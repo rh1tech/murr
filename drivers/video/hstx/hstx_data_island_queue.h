@@ -15,6 +15,8 @@ void hstx_di_queue_init(void);
  * Set the audio sample rate for packet timing.
  * @param sample_rate Audio sample rate in Hz (e.g. 44100, 48000)
  */
+/* IEC 60958-3 channel status bits 24-27 for the audio packets (0: 44.1 kHz) */
+void hstx_di_queue_set_rate_code(uint32_t code);
 void hstx_di_queue_set_sample_rate(uint32_t sample_rate);
 
 /**
@@ -41,6 +43,9 @@ void hstx_di_queue_set_v_total(uint32_t v_total);
  * @param value samples_per_line in 16.16 fixed-point
  */
 void hstx_di_queue_set_samples_per_line_fp(uint32_t value);
+/* the exact credit: `step` a line (rate x the line's pixels), `cost` a sample
+ * (the pixel clock); the accumulator starts again */
+void hstx_di_queue_set_credit(uint32_t step, uint32_t cost);
 
 /**
  * Advance the Data Island scheduler by one scanline.

@@ -403,11 +403,17 @@ static bool __no_inline_not_in_flash_func(probe_step)(pio_port_t *pp, int root_i
   return true;
 }
 
-static void __no_inline_not_in_flash_func(noresp_track)(int root_idx, int res) {
+/* frank-sdk: a failure counts only from the device on the root port itself. One
+ * behind a hub says nothing about the port: it is silent at its new address for
+ * a while after SET_ADDRESS (usbh.c re-asks for up to 2 s), the hub's status
+ * endpoint is not polled during that enumeration, and where it is its interval
+ * may be 255 ms - with every failure counted, 250 ms of that took the whole hub
+ * off the port, over and over (pico-amiga, Z0: a 214b:7250 hub, a receiver). */
+static void __no_inline_not_in_flash_func(noresp_track)(int root_idx, int res, bool behind_hub) {
   if (res == 0) {
     root_last_good_us[root_idx] = get_time_us_32();
     root_failed_since_good[root_idx] = false;
-  } else {
+  } else if (!behind_hub) {
     root_failed_since_good[root_idx] = true;
   }
 }
@@ -484,14 +490,14 @@ void __not_in_flash_func(pio_usb_host_frame)(void) {
           int res;
           if (ep->ep_num == 0 && ep->data_id == USB_PID_SETUP) {
             res = usb_setup_transaction(pp, ep);
-            noresp_track(root_idx, res);
+            noresp_track(root_idx, res, ep->behind_hub);
           } else {
             if (ep->ep_num & EP_IN) {
               res = usb_in_transaction(pp, ep);
             } else {
               res = usb_out_transaction(pp, ep);
             }
-            noresp_track(root_idx, res);
+            noresp_track(root_idx, res, ep->behind_hub);
 
             if (is_periodic) {
               ep->interval_counter = ep->interval - 1;
@@ -637,6 +643,9 @@ void pio_usb_host_close_device(uint8_t root_idx, uint8_t device_address) {
         ep->size) {
       ep->size = 0;
       ep->has_transfer = false;
+#if PIO_USB_TX_BUF_CNT
+      pio_usb_ll_tx_buf_release(ep);
+#endif
     }
   }
 }
@@ -671,12 +680,21 @@ bool pio_usb_host_endpoint_open(uint8_t root_idx, uint8_t device_address,
       ep->root_idx = root_idx;
       ep->dev_addr = device_address;
       ep->need_pre = need_pre;
+      ep->behind_hub = false; // pio_usb_host_endpoint_behind_hub()
       ep->is_tx = (d->epaddr & 0x80) ? false : true; // host endpoint out is tx
       return true;
     }
   }
 
   return false;
+}
+
+void pio_usb_host_endpoint_behind_hub(uint8_t root_idx, uint8_t device_address,
+                                      uint8_t ep_address, bool behind_hub) {
+  endpoint_t *ep = _find_ep(root_idx, device_address, ep_address);
+  if (ep) {
+    ep->behind_hub = behind_hub;
+  }
 }
 
 bool pio_usb_host_endpoint_close(uint8_t root_idx, uint8_t device_address,
@@ -687,6 +705,9 @@ bool pio_usb_host_endpoint_close(uint8_t root_idx, uint8_t device_address,
   }
 
   ep->size = 0; // mark as closed
+#if PIO_USB_TX_BUF_CNT
+  pio_usb_ll_tx_buf_release(ep);
+#endif
   return true;
 }
 
@@ -751,6 +772,9 @@ bool pio_usb_host_endpoint_abort_transfer(uint8_t root_idx, uint8_t device_addre
   bool const still_active = ep->has_transfer;
   if (still_active) {
     ep->has_transfer = false;
+#if PIO_USB_TX_BUF_CNT
+    pio_usb_ll_tx_buf_release(ep);
+#endif
   }
   ep->transfer_aborted = false;
 
