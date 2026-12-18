@@ -30,6 +30,13 @@
 #include <math.h>
 #include <string.h>
 
+/* the widest mode a firmware uses (its blank line's size): PSXV_MAX_W=640
+ * saves 320 bytes of SRAM where 800x600 is never set (frank-diablo);
+ * PSXV_MAX_W=1024 adds the 1024x768 mode (frank-mac) */
+#ifndef PSXV_MAX_W
+#define PSXV_MAX_W 800
+#endif
+
 typedef struct {
     uint16_t h_fp, h_sync, h_bp, h_active;
     uint16_t v_fp, v_sync, v_bp, v_active;
@@ -44,6 +51,13 @@ static const psxv_mode_t modes[] = {
     // VESA 640x480 @ 60 Hz (DMT 0x04): 25.175 MHz nominal, here 25.2 MHz
     // (800 x 525 -> 31.5 kHz, 60 Hz), -H -V sync; clk_hstx 126 MHz
     {16, 96, 48, 640, 10, 2, 33, 480, false, 25200000u},
+#if PSXV_MAX_W >= 1024
+    // frank-mac: 1024x768 at 50.4 MHz (clk_hstx 252 MHz, sys 504 / 2): the
+    // line and lines of frank-ecat's mode [28] (1280 x 805 -> 39.4 kHz,
+    // 48.9 Hz), shown by the bench's capture card and monitors; -H -V sync.
+    // 60 Hz would need a 65 MHz pixel clock, past the HSTX's reach here.
+    {16, 96, 144, 1024, 3, 6, 28, 768, false, 50400000u},
+#endif
 };
 /* the mode in use: a copy in SRAM (the line IRQ reads it, never flash) */
 static psxv_mode_t cur_mode;
@@ -62,13 +76,7 @@ static const psxv_mode_t *md_sel = &modes[0];
 #define MODE_PIXEL_HZ (md->pixel_hz)
 #define MODE_H_TOTAL_PIXELS (MODE_H_FRONT_PORCH + MODE_H_SYNC_WIDTH + MODE_H_BACK_PORCH + MODE_H_ACTIVE_PIXELS)
 #define MODE_V_TOTAL_LINES (MODE_V_FRONT_PORCH + MODE_V_SYNC_WIDTH + MODE_V_BACK_PORCH + MODE_V_ACTIVE_LINES)
-/* the widest mode a firmware uses (its blank line's size): PSXV_MAX_W=640
- * saves 320 bytes of SRAM where 800x600 is never set (frank-diablo) */
-#ifdef PSXV_MAX_W
 #define MODE_MAX_H_ACTIVE PSXV_MAX_W
-#else
-#define MODE_MAX_H_ACTIVE 800
-#endif
 
 // A frame shorter than 80 % of the mode's period means the DMA lost its place
 static uint32_t mode_resync_us;
