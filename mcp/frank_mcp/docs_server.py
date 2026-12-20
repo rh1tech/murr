@@ -40,7 +40,7 @@ def board(board_id: str) -> dict:
     """One board in full: pins by function and by GPIO, clocks, console, PIO plan,
     shared pins, sources. Board ids: M1 (Murmulator 1 + Pico 2, "M1P2"), M2, NA (FRANK Next rev A), NB (rev B),
     SL (the Next rev A slave), FZ (FRANK Z0), FN (FRANK Nano), Z0 (Waveshare RP2350-PiZero),
-    PC (Olimex PICO-PC + Pico 2)."""
+    OP (Olimex PICO-OP + Pico 2)."""
     bs = _boards()
     b = bs.get(board_id.upper())
     if not b:

@@ -9,8 +9,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-BOARDS = ("M1P1", "M2P1", "PCP1", "Z0P1")
-PREFIX = {"M1P1": "m1p1", "M2P1": "m2p1", "PCP1": "PCp1", "Z0P1": "z0p1"}
+BOARDS = ("M1P1", "M2P1", "OPP1", "Z0P1")
+PREFIX = {"M1P1": "m1p1", "M2P1": "m2p1", "OPP1": "OPp1", "Z0P1": "z0p1"}
 
 
 def cmake_definitions(args):
@@ -101,7 +101,7 @@ def variants(board):
 
 def audio_variants(board):
     yield "audio-pwm", "audio", ["-DFRANK_TEST_AUDIO_OUT=pwm"]
-    if board != "PCP1":
+    if board != "OPP1":
         yield "audio-i2s", "audio", ["-DFRANK_TEST_AUDIO_OUT=i2s"]
 
 

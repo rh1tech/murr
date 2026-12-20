@@ -11,5 +11,13 @@ Generated from [`boards/xt.yaml`](../../boards/xt.yaml) by `tools/gen_boards.py`
 
 | GPIO | Function |
 |---:|---|
+| 30 | video.vga |
+| 31 | video.vga |
+| 32 | video.vga |
+| 33 | video.vga |
+| 34 | video.vga |
+| 35 | video.vga |
+| 36 | video.vga |
+| 37 | video.vga |
 
 Sources: frank-test boards/frank_xt8086.h, boards/fleet/xt8086.yaml

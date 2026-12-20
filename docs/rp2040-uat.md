@@ -18,7 +18,7 @@ Use `--dry-run` to list the commands, and `--cmake-arg=-DPICO_SDK_PATH=...`
 if the SDK is not already configured in the environment. Each variant has its
 own build directory; UF2 files with unique names are copied to `uat-rp2040/`.
 
-| Image suffix | m1p1 | m2p1 | pcp1 | z0p1 |
+| Image suffix | m1p1 | m2p1 | opp1 | z0p1 |
 |---|---|---|---|---|
 | `hello` | yes | yes | yes | yes |
 | `flash` | yes | yes | yes | yes |

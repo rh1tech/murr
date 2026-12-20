@@ -122,6 +122,7 @@ def target_pins(t: dict, fleet_mcu: str) -> dict[str, int]:
     put("i2c_sda", i2c.get("sda"))
     put("i2c_scl", i2c.get("scl"))
     put("pio_usb_dp", t.get("usb", {}).get("pio_usb_dp"))
+    put("cvbs", t.get("video", {}).get("cvbs", {}).get("pin"))
     put("tape_in", t.get("tape_in"))
     lk = t.get("link", {})
     for a_, b_ in (("a_data", "link_a_data"), ("b_data", "link_b_data"), ("fs", "link_fs"),
@@ -223,7 +224,6 @@ def entry(d, static_name=None):
     for i in range(0, len(pl), 4):
         L.append("        " + ", ".join(pl[i:i + 4]) + ",")
     L.append("    },")
-    L.append(f"    .video_default = VIDEO_{d['video_default'].upper()}, .i2s_lr_swapped = {str(d['i2s_lr_swapped']).lower()},")
     if d.get("i2s_clk_swapped"):
         L.append("    .i2s_clk_swapped = true,")
     if d.get("hdmi_pairs"):
@@ -267,10 +267,10 @@ def render_doc(boards) -> str:
          "Generated from [`boards/fleet/`](../boards/fleet) by `tools/gen_boards.py`. Do not edit.",
          "Each descriptor is what frank-test's detection can identify; `target` is the",
          "frank-sdk build target it runs as, cross-checked pin for pin.", "",
-         "| # | Board | slug | MCU | role | target | video | signature pins |", "|---:|---|---|---|---|---|---|---:|"]
+         "| # | Board | slug | MCU | role | target | signature pins |", "|---:|---|---|---|---|---|---:|"]
     for d in boards:
         L.append(f"| {d['order']} | {d['name']} | `{d['slug']}` | {d['mcu']} | {d['role']} | "
-                 f"{('`' + d['target'] + '`') if d.get('target') else '—'} | {d['video_default']} | {len(d.get('signature') or {})} |")
+                 f"{('`' + d['target'] + '`') if d.get('target') else '—'} | {len(d.get('signature') or {})} |")
     L.append("")
     return "\n".join(L)
 

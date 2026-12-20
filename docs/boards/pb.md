@@ -1,6 +1,6 @@
-# FRANK PGA rev 2 (single PGA2350, M2 pinout) — target `PG`
+# FRANK PGA rev B (single PGA2350, M2 pinout) — target `PB`
 
-Generated from [`boards/pg.yaml`](../../boards/pg.yaml) by `tools/gen_boards.py`. Do not edit.
+Generated from [`boards/pb.yaml`](../../boards/pb.yaml) by `tools/gen_boards.py`. Do not edit.
 
 - **MCU:** RP2350B, role single
 - **Covers:** FRANK PGA rev 2.00
@@ -53,4 +53,4 @@ Generated from [`boards/pg.yaml`](../../boards/pg.yaml) by `tools/gen_boards.py`
 
 Shared (a build uses one of each group): console.uart vs ps2.mouse; video.hdmi vs video.vga
 
-Sources: murmulator hardware/frank_pga docs/2/00/schematics.pdf (rev 2.00); frank-test core/board_table.c FRANK_BOARD_FRANK_PGA2 (measured on the bench)
+Sources: murmulator hardware/frank_pga docs/2/00/schematics.pdf (rev 2.00); frank-test core/board_table.c FRANK_BOARD_FRANK_PGA_B (measured on the bench)

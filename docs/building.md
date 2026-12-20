@@ -30,14 +30,14 @@ frank_firmware(myfw)                          # the platform, linker script, con
 
 | Option | Values | Default |
 |---|---|---|
-| `FRANK_BOARD` | M1 M2 NA NB SL SB FZ FN Z0 DV PC TW AF OL, or GA GB XT (run time); RP2040 bring-up: M1P1 M2P1 PCP1 Z0P1 | (required) |
+| `FRANK_BOARD` | M1 M2 NA NB SL SB FZ FN Z0 DV OP TW AF OL, or GA GB XT (run time); RP2040 bring-up: M1P1 M2P1 OPP1 Z0P1 | (required) |
 | `FRANK_ALLOW_UNSTABLE` | ON: build for a board marked `status: unstable` (TW) | OFF |
 | `FRANK_CONSOLE` | `usb` (CDC on the native port), `uart`, `none` | the board's |
 | `FRANK_RUNTIME_BOARD` | `ON`, `OFF` | `ON` for GA, GB, XT |
 | `FRANK_USB_HOST` | `native`, `pio`, `both` (the native port and PIO-USB, pico-speccy's), `none` | PIO-USB where the board has it and the console is USB; both where the board has both and the console is not USB (Z0); the native port with a UART console; else none |
 | `frank_linker_script(t LAUNCHER_KB n)` | in CMake, after `frank_firmware` | not a launcher: with it the firmware runs from the top n KB of a 16 MB flash and can write and start UF2 firmware below it (`frank/launch.h`, frank-kickstart's scheme) |
 | `FRANK_USB_MSC` | `ON`, `OFF` | `OFF`: with `ON` (and a USB host) a USB stick on the host port is FatFs volume `1:` (`frank_usb_disk_*`, `frank/storage.h`) |
-| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md); M1P1, M2P1: 252 MHz bring-up), `auto` (HDMI and VGA in one image on a board with `video.hdmi` and `video.vga`: the pins probed at `frank_video_init`, or `frank_video_select_output()`; `FRANK_VGA_BACKEND` `pio` or `hstx_pwm`), `cvbs` (NTSC colour composite from one PWM pin, the board's `video.cvbs`: 320x240 at 240p, the frame palette, clk_sys 315 MHz set by the build - [drivers/video/cvbs](../drivers/video/cvbs/cvbs.c); PG), `tv` (15 kHz RGB with composite sync on the VGA ladder, for a TV's SCART RGB input: pico-speccy's PIO + conversion DMA, the frame palette's 240 colours, PAL by default, NTSC with `frank_video_set_composite_pal(false)` before start), `tft` (an ST7789 or ILI9341 320x240 panel over PIO SPI on the board's `video.tft` pins, M1 / M2 and their P1s: a frame pushed by `frank_video_pump()` on the video core, ~25 frames a second; lines in PAL8, PAL4, RGB444, RGB555, XRGB8888) | `hdmi` |
+| `FRANK_VIDEO_OUT` | `hdmi`, `vga`, `composite` (504 MHz only: [why](gotchas/composite-504-only.md); M1P1, M2P1: 252 MHz bring-up), `auto` (HDMI and VGA in one image on a board with `video.hdmi` and `video.vga`: the pins probed at `frank_video_init`, or `frank_video_select_output()`; `FRANK_VGA_BACKEND` `pio` or `hstx_pwm`), `cvbs` (NTSC colour composite from one PWM pin, the board's `video.cvbs`: 320x240 at 240p, the frame palette, clk_sys 315 MHz set by the build - [drivers/video/cvbs](../drivers/video/cvbs/cvbs.c); PB), `tv` (15 kHz RGB with composite sync on the VGA ladder, for a TV's SCART RGB input: pico-speccy's PIO + conversion DMA, the frame palette's 240 colours, PAL by default, NTSC with `frank_video_set_composite_pal(false)` before start), `tft` (an ST7789 or ILI9341 320x240 panel over PIO SPI on the board's `video.tft` pins, M1 / M2 and their P1s: a frame pushed by `frank_video_pump()` on the video core, ~25 frames a second; lines in PAL8, PAL4, RGB444, RGB555, XRGB8888) | `hdmi` |
 | `FRANK_TFT_PANEL`, `FRANK_TFT_INVERT` | `st7789` (BGR565, MADCTL's X order set, as pico-speccy) or `ili9341` (RGB565); `INVERT` `ON`: the panel's inversion on (INVON). At run time, before `frank_video_init`: `frank_video_tft_panel(madctl, invert)`; the backlight `frank_video_tft_brightness(0..10)` | `st7789`, `OFF` |
 | `FRANK_VGA_BACKEND` | `hstx` (DispHSTX, GPIO12-19, the common mode only), `hstx_pwm` (vga_scan on the HSTX serializer, GPIO12-19: the catalogue, lines, PWM colour), `pio` (vga_scan on PIO, any pins: the catalogue, lines, Bayer 2x2 by default) | `hstx` where the ladder is on GPIO12-19, else `pio`; with `auto`: `hstx_pwm` on GPIO12-19, else `pio` |
 | `FRANK_VGA_FORMATS`, `FRANK_VGA_SCALES`, `FRANK_VGA_SCAN_PWM` (compile definitions) | vga_scan's line renderer in SRAM: the formats (bit n = `FRANK_PX_n`: PAL8, PAL4, RGB444, RGB555), the scales (1 x1, 2 x2, 4 x3, 8 x4, 16 x1.5), PWM built (0: none; a line in another shows as border). pico-amiga: `7`, `3`, `0` | `0xf`, `0x1f`, `1` |
@@ -105,9 +105,9 @@ frank_heap_add_psram(n);                                 // malloc grows into it
 `examples/runtime` does it from the console (`~C board next~`). A firmware built for one
 board file but with the board's own boot (pico-amiga) calls `frank_psram_probe(mhz)`
 instead: the board file's `psram.cs` pins in their order (`FRANK_PSRAM_CS_LIST`; a pin the
-package lacks is skipped, so the package's own pin comes first: M1 47 / 19, M2 and PC
+package lacks is skipped, so the package's own pin comes first: M1 47 / 19, M2 and OP
 47 / 8 / 0, DV and Z0 47 / 0), which is what `frank_psram_init()` does for a static board. A chip
-found on the console UART's pin (GPIO0 on M2 / PC) keeps it: that console goes dark. After
+found on the console UART's pin (GPIO0 on M2 / OP) keeps it: that console goes dark. After
 a failed probe `frank_psram_answered_cs()` tells an empty socket (-1) from a part that
 answered the Read ID and failed the read-back (wiring, a part that is not APS6404-compatible).
 

@@ -1,0 +1,86 @@
+# FRANK PGA rev B: frank-test's run-time descriptor (rev 2.00 of
+# murmulator hardware/frank_pga). Edit here, gen_boards.py writes the C table.
+order: 17
+id: FRANK_BOARD_FRANK_PGA_B
+name: FRANK PGA rev B
+slug: pga_b
+mcu: rp2350b
+role: single
+target: PB
+target_differences:
+    psram_cs: the PGA2350 module carries the PSRAM (module_memory) on GP47
+caps:
+- CAP_SD
+- CAP_VIDEO_HDMI
+- CAP_VIDEO_VGA
+- CAP_VIDEO_COMPOSITE
+- CAP_AUDIO_I2S
+- CAP_USB_DEVICE
+- CAP_USB_HOST
+- CAP_USB_HUB
+- CAP_USB_MUX
+- CAP_PS2
+- CAP_TAPE_IN
+- CAP_I2C
+- CAP_RTC_DS3231
+- CAP_ESP01
+- CAP_LED_PLAIN
+pico_socket: false
+module_memory: true
+pins:
+  uart_tx: 0
+  uart_rx: 1
+  ps2_kb_clk: 2
+  ps2_kb_dat: 3
+  ps2_ms_clk: 0
+  ps2_ms_dat: 1
+  sd_dat0: 4
+  sd_cs: 5
+  sd_clk: 6
+  sd_cmd: 7
+  i2s_data: 9
+  i2s_clk_base: 10
+  video_base: 12
+  led_plain: 25
+  esp_uart_tx: 38
+  esp_uart_rx: 39
+  esp_reset: 36
+  esp_gpio0: 24
+  esp_gpio2: 23
+  i2c_sda: 28
+  i2c_scl: 29
+  tape_in: 22
+  cvbs: 30
+signature_name: sig_frank_pga_b
+signature:
+  0: high
+  1: high
+  2: high
+  3: high
+  23: high
+  24: high
+  39: high
+  42: high
+  43: high
+  40: float
+  47: high
+flash_bytes: 0
+psram_bytes: 0
+manual_note: 'ESP-01 and RS232 share GP38/39: leave J7 unplugged for the ESP row. JP2 lets the RP
+  reset the ESP. JP1 drops the mouse pull-ups when J10 is the UART. The USB mux is a switch.'
+inline_notes:
+- |-
+  murmulator hardware/frank_pga rev 2.00, "single PGA2350, M2 pinout".
+  The first FRANK PGA's pins with a DS3231 on GP28/29, an RS232 port and
+  the card wired twice: SPI on GP4-7, which is what this tests, and
+  4-bit SDIO on GP40/41/43-46 in parallel. Composite is one pin, GP30
+  (FRANK_VIDEO_OUT=cvbs), not the 8-pin DAC of rev A.
+- |-
+  The ESP-01 and the RS232 share UART1 on GP38/39. The MAX232's receive
+  outputs reach the ESP lines only through Schottkys and sit high with
+  nothing on J7, so the ESP row works with the port idle.
+signature_notes: |-
+  From the schematic, confirmed on the bench (11/11): the PS/2 lines and
+  mouse pull-ups, the ESP-01S strapping pins, the MAX232 side's 4.7K
+  pull-ups on GP39 and GP42, the SDIO copy's 10K on DAT0 (GP43) and none
+  on its clock (GP40), and the module's PSRAM select.

@@ -17,3 +17,5 @@ clocks:
   flash_mhz: 66
 console:
   default: none
+video:
+  vga: {base: 30}       # the ladder on GP30-37 (B0 B1 G0 G1 R0 R1 HS VS) into the MS9288A, PIO only

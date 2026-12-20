@@ -1,0 +1,40 @@
+# FRANK Core 2 / Core 2U — the master: an RP2350B with HDMI, SD, I2S and the
+# link to an RP2350A slave (sl.yaml). The U revision adds tape and a hub.
+id: C2
+name: FRANK Core 2 / Core 2U (master)
+covers: [FRANK Core 2, FRANK Core 2U]
+mcu: rp2350b
+role: master
+pair: SL
+sources:
+  - frank-test core/board_table.c FRANK_BOARD_CORE2 (netlist), boards/fleet/core2.yaml
+flash: {bytes: 16M, part: W25Q128JV}
+psram: {cs: 47, bytes: 8M, part: APS6404L}
+clocks:
+  cpu_mhz: 504          # both halves must agree: the link's receive PIO is timed from clk_sys
+  vreg: 1.65
+  psram_mhz: 133
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}
+usb: {native: host, hub: true}
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}
+led: {ws2812: 46}
+tape_in: 45             # Core 2U only
+link:
+  side: master
+  a_data: 20            # bus A master->slave GPIO20-27, CLK 28, VALID 29
+  b_data: 30            # bus B slave->master GPIO30-37, CLK 38, VALID 39
+  fs: 40
+  db_out: 41
+  db_in: 42             # GP43 is drawn to the slave's RUN but not in the copper
+pio:
+  video: 1
+  i2s: 1
+  sd: 0
+  link: 2

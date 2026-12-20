@@ -23,6 +23,9 @@ caps:
 - CAP_I2C
 - CAP_LED_WS2812
 - CAP_LINK
+- CAP_LINK_RUN
+- CAP_IO_PCF8574
+- CAP_RF_RM2
 pico_socket: false
 module_memory: false
 pins:
@@ -48,8 +51,9 @@ pins:
   link_fs: 40
   link_db_out: 41
   link_db_in: 42
-video_default: auto
-i2s_lr_swapped: false
+  xp_slave_run: 0
+  xp_sd_cd: 1
+  xp_usb_hub: 3
 signature_name: sig_next_b
 signature:
   0: high

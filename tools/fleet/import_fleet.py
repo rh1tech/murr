@@ -152,8 +152,6 @@ def to_yaml(e, order, notes, signame, sig_comments):
         "pico_socket": bool(e["pico_socket"]),
         "module_memory": bool(e["module_memory"]),
         "pins": pins,
-        "video_default": fl.VIDEO[e["video_default"]].replace("VIDEO_", "").lower(),
-        "i2s_lr_swapped": bool(e["i2s_lr_swapped"]),
         "signature_name": signame,
         "signature": {p: fl.PINSIG[x].replace("PINSIG_", "").lower() for p, x in e["sig"]},
         "flash_bytes": e["flash_bytes"],

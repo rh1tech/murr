@@ -1,5 +1,5 @@
 # Olimex RP2350pc: Olimex's own RP2350B board, not a FRANK, nor the PICO-PC
-# carrier (boards/pc.yaml). Pins from frank-test's fleet entry
+# carrier (boards/op.yaml). Pins from frank-test's fleet entry
 # (boards/fleet/rp2350pc.yaml, proved on the board 2026-11-27), from Olimex's
 # Rev. A schematic.
 id: OL

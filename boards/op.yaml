@@ -1,8 +1,8 @@
-# Olimex PICO-PC with a Pico 2 in its socket (pico-speccy PICO_PC, frank-dos BOARD_PC).
+# Olimex PICO-OP with a Pico 2 in its socket (pico-speccy PICO_PC, frank-dos BOARD_PC).
 # The Olimex RP2350pc (its own RP2350B, SD on 10/11/24/9, no PS/2) is another board.
-id: PC
-name: Olimex PICO-PC (Pico 2)
-covers: [Olimex PICO-PC]
+id: OP
+name: Olimex PICO-OP (Pico 2)
+covers: [Olimex PICO-OP]
 mcu: rp2350a
 role: single
 sources:

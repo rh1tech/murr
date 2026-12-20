@@ -30,8 +30,6 @@ pins:
   i2s_data: 9
   i2s_clk_base: 10
   video_base: 12
-video_default: auto
-i2s_lr_swapped: false
 signature_name: null
 signature: {}
 flash_bytes: 0

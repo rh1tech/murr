@@ -26,8 +26,6 @@ pins:
   psram_cs: 8
   pio_usb_dp: 20
   led_plain: 25
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_nano
 signature:
   0: float

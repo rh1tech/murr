@@ -29,8 +29,8 @@ def test_generated_files_are_current():
     assert r.returncode == 0, r.stderr
 
 
-@pytest.mark.parametrize("bid", ["M1", "M2", "NA", "NB", "SL", "FZ", "FN", "Z0", "PC", "GA", "GB", "XT",
-                                 "M1P1", "M2P1", "PCP1", "Z0P1"])
+@pytest.mark.parametrize("bid", ["M1", "M2", "NA", "NB", "SL", "FZ", "FN", "Z0", "OP", "GA", "GB", "XT", "PB", "PA", "MF", "MN", "MC", "ZF", "OS", "C2", "ZX",
+                                 "M1P1", "M2P1", "OPP1", "Z0P1"])
 def test_every_board_checks(bid):
     b = load(bid)
     gen_boards.check(b, gen_boards.pin_claims(b))
@@ -98,7 +98,7 @@ def test_pio_window_is_checked():
 
 
 def test_docs_tools():
-    assert {b["id"] for b in docs_server.list_boards()} >= {"M1", "M2", "NA", "NB", "SL", "FZ", "Z0", "PC"}
+    assert {b["id"] for b in docs_server.list_boards()} >= {"M1", "M2", "NA", "NB", "SL", "FZ", "Z0", "OP"}
     assert "link" in docs_server.pin("NA", 43)
     assert "free" in docs_server.pin("NA", 45) or "console" in docs_server.pin("NA", 45)
     assert docs_server.gotchas("QPI")

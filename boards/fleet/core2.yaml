@@ -6,6 +6,7 @@ name: FRANK Core 2
 slug: core2
 mcu: rp2350b
 role: master
+target: C2
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD
@@ -38,8 +39,6 @@ pins:
   link_fs: 40
   link_db_out: 41
   link_db_in: 42
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_core2_master
 signature:
   47: high

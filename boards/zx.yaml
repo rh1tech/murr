@@ -1,0 +1,55 @@
+# FRANK ZX — FRANK Next's peripherals without the link or the RTC, plus a
+# 40-key Spectrum matrix on GP20-33 and an ESP-01 whose RST and GPIO0 reach
+# GPIOs.
+id: ZX
+name: FRANK ZX
+covers: [FRANK ZX]
+mcu: rp2350b
+role: single
+sources:
+  - frank-test core/board_table.c FRANK_BOARD_ZX (netlist), boards/fleet/zx.yaml
+flash: {bytes: 16M, part: W25Q128JVPIQ}
+psram: {cs: 47, bytes: 8M, part: APS6404L}
+clocks:
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 133
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 0, tx: 46, rx: 45}   # J2, as on FRANK Next
+usb: {native: host, hub: true}
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+sd: {mode: sdio, cmd: 0, clk: 1, dat0: 4}
+sd_spi_fallback: {clk: 1, cmd: 0, dat0: 4, dat3: 7}
+audio:
+  i2s: {data: 11, bclk: 9, lrck: 10, mclk: 8, dac: TLV320DAC3100}
+i2c: {inst: 1, sda: 2, scl: 3, devices: {TLV320DAC3100: 0x18}}
+led: {plain: 34, ws2812: 35}
+tape_in: 44
+gpio:
+  esp_tx: 36
+  esp_rx: 37
+  esp_rst: 38           # 4K7 up, a button beside it
+  esp_gpio0: 39
+  kbd_col0: 20          # the matrix: columns GP20-29, rows GP30-33
+  kbd_col1: 21
+  kbd_col2: 22
+  kbd_col3: 23
+  kbd_col4: 24
+  kbd_col5: 25
+  kbd_col6: 26
+  kbd_col7: 27
+  kbd_col8: 28
+  kbd_col9: 29
+  kbd_row0: 30
+  kbd_row1: 31
+  kbd_row2: 32
+  kbd_row3: 33
+pio:
+  sd: 0
+  video: 1
+  i2s: 1
+shared:
+  - [sd, sd_spi_fallback]

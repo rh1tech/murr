@@ -6,7 +6,7 @@ name: xt8086
 slug: xt8086
 mcu: rp2350b
 role: single
-target: null
+target: XT
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD
@@ -37,8 +37,6 @@ pins:
   host_clk: 29
   host_reset: 28
   host_ready: 27
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_xt8086
 signature:
   36: float

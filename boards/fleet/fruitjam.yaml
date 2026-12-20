@@ -1,0 +1,45 @@
+# Adafruit Fruit Jam: frank-test's descriptor, drafted from boards/af.yaml (a frank-sdk
+# board, not FRANK's): no signature - its image declares the board.
+order: 18
+id: FRANK_BOARD_FRUIT_JAM
+name: Adafruit Fruit Jam
+slug: fruitjam
+mcu: rp2350b
+role: single
+target: AF
+caps:
+- CAP_VIDEO_HDMI
+- CAP_SD
+- CAP_SD_4BIT
+- CAP_AUDIO_I2S
+- CAP_I2C
+- CAP_AUDIO_CODEC_I2C
+- CAP_LED_PLAIN
+- CAP_LED_WS2812
+- CAP_USB_DEVICE
+- CAP_PIO_USB
+- CAP_PSRAM_QMI
+pico_socket: false
+module_memory: false
+pins:
+  i2c_scl: 21
+  i2c_sda: 20
+  i2s_clk_base: 26
+  i2s_data: 24
+  i2s_mclk: 25
+  led_plain: 29
+  led_ws2812: 32
+  pio_usb_dp: 1
+  psram_cs: 47
+  sd_clk: 34
+  sd_cmd: 35
+  sd_cs: 39
+  sd_dat0: 36
+  sd_dat1: 37
+  sd_dat2: 38
+  uart_rx: 9
+  uart_tx: 8
+  video_base: 12
+flash_bytes: 16777216
+psram_bytes: 8388608
+manual_note: null

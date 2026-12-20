@@ -1,0 +1,41 @@
+# Pimoroni Pico DV Demo Base: frank-test's descriptor, drafted from boards/dv.yaml (a frank-sdk
+# board, not FRANK's): no signature - its image declares the board.
+order: 19
+id: FRANK_BOARD_PICO_DV
+name: Pimoroni Pico DV Demo Base
+slug: picodv
+mcu: rp2350b
+role: single
+target: DV
+caps:
+- CAP_VIDEO_HDMI
+- CAP_VIDEO_VGA
+- CAP_SD
+- CAP_AUDIO_I2S
+- CAP_AUDIO_MUX
+- CAP_PS2
+- CAP_LED_PLAIN
+- CAP_USB_DEVICE
+- CAP_USB_HOST
+- CAP_PSRAM_QMI
+pico_socket: false
+module_memory: false
+pins:
+  i2s_clk_base: 27
+  i2s_data: 26
+  led_plain: 25
+  ps2_kb_clk: 14
+  ps2_kb_dat: 15
+  psram_cs: 47
+  pwm_l: 27
+  pwm_r: 26
+  sd_clk: 5
+  sd_cmd: 18
+  sd_cs: 22
+  sd_dat0: 19
+  uart_rx: 21
+  uart_tx: 20
+  video_base: 6
+flash_bytes: 16777216
+psram_bytes: 8388608
+manual_note: null

@@ -26,8 +26,6 @@ pins:
   link_fs: 21
   link_db_out: 23
   link_db_in: 22
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_core2_slave
 signature:
   0: high

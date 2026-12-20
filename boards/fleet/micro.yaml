@@ -6,7 +6,7 @@ name: microFRANK
 slug: micro
 mcu: rp2350a
 role: single
-target: null
+target: MC
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD
@@ -31,8 +31,6 @@ pins:
   video_base: 12
   psram_cs: 8
   led_plain: 25
-video_default: auto
-i2s_lr_swapped: false
 # No signature since 2026-11-27: never autodetected, chosen by hand (Board >
 # Set Board). FRANK Nano reads the same on every pin detection can see (its
 # signature is the one this board had: GP0, 2, 3, 20, 26 floating, GP8's

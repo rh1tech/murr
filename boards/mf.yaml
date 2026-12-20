@@ -1,0 +1,52 @@
+# MegaFRANK — a PGA2350 carrier with everything: HDMI, VGA and an 8-pin
+# composite DAC on GP12-19, TurboSound (2x AY behind a 74HC595 on the I2S
+# pins), a second PSRAM on soft SPI, a DS3231 and a DS2401.
+id: MF
+name: MegaFRANK
+covers: [MegaFRANK]
+mcu: rp2350b
+role: single
+sources:
+  - frank-test core/board_table.c FRANK_BOARD_MEGAFRANK (netlist), boards/fleet/mega.yaml
+flash: {bytes: 16M, part: W25Q128JV}       # inside the PGA2350
+psram: {cs: 47, bytes: 8M, part: APS6404L} # inside the PGA2350; a second chip on soft SPI (gpio)
+clocks:
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 168
+  psram_rxdelay: 6
+  flash_mhz: 126
+  flash_rxdelay: 5
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}   # shared with the PS/2 mouse
+usb: {native: host, hub: true}
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}
+  composite: {base: 12}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}   # TurboSound's 74HC595 rides the same three pins
+ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
+nespad: {clk: 20, latch: 21, data: 26, data2: 27}
+i2c: {inst: 0, sda: 28, scl: 29, devices: {DS3231: 0x68}}
+led: {plain: 25}
+tape_in: 22
+gpio:
+  onewire: 30           # DS2401 unit serial
+  psram2_cs: 31         # the second PSRAM, bit-banged SPI
+  psram2_sclk: 32
+  psram2_mosi: 33
+  psram2_miso: 34
+  esp_tx: 38
+  esp_rx: 39
+pio:
+  video: 1
+  i2s: 2
+  ps2: 0
+  sd: 1
+  nespad: 2
+shared:
+  - [console.uart, ps2.mouse]
+  - [video.hdmi, video.vga, video.composite]

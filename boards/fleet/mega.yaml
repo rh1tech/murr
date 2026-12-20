@@ -6,7 +6,9 @@ name: MegaFRANK
 slug: mega
 mcu: rp2350b
 role: single
-target: null   # not M2: its PSRAM is bit-banged SPI on GP31-34 (CAP_PSRAM_SOFTSPI), M2 firmware would look on GP47
+target: MF
+target_differences:
+    psram_cs: the descriptor tests the second PSRAM on soft SPI (CS 31); the target names the PGA2350 module's own on GP47
 caps:
 - CAP_PSRAM_SOFTSPI
 - CAP_SD
@@ -66,8 +68,6 @@ pins:
   ay_srclk: 10
   ay_ser: 11
   dip: 22
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_megafrank
 signature:
   0: high

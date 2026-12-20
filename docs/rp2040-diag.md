@@ -31,7 +31,7 @@ unless a previous `audio` command saved another output or DVI is forced.
    compares every word and removes the new file. It never overwrites an
    existing file and preserves a failed file. Keep watching/listening and
    operating input during the test. Record the result and counters.
-3. `~C aswitch pwm~`, `~C aswitch i2s~` (not PCP1), `~C aswitch hdmi~`
+3. `~C aswitch pwm~`, `~C aswitch i2s~` (not OPP1), `~C aswitch hdmi~`
    exercise live switching without reboot. An unavailable output is rejected
    before stopping the current output. Repeat `diagstat`, `video` and `astat`
    (twice for rate) and repeat `sdtest WRITE` with the attached DAC/PWM.
@@ -45,8 +45,8 @@ not the count of active transfers or used PIO instruction words. RP2350 reports
 all three PIOs and 16 DMA channels; RP2040 reports two PIOs and 12 DMA channels.
 SPI error counters are reported in SPI builds, not SDIO builds.
 On the wired RP2040 HDMI build, video claims DMA0..3 and two SM on PIO1; I2S claims DMA10/11 and one
-SM on PIO0. PS/2 + NES occupy two SM on M1P1/Z0P1, three on M2P1/PCP1.
-PWM claims two DMA channels, or four for PCP1's two slices. Check release and
+SM on PIO0. PS/2 + NES occupy two SM on M1P1/Z0P1, three on M2P1/OPP1.
+PWM claims two DMA channels, or four for OPP1's two slices. Check release and
 reclaim after switching. Audio consumed counts frames taken from the ring,
 not necessarily all samples clocked out. The SD test services audio, input and
 animation between FatFs operations and reports the longest service interval;

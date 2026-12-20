@@ -73,6 +73,9 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 #endif
 
 // pins and capabilities, named after their path in the YAML
+#define FRANK_HAS_VIDEO 1
+#define FRANK_HAS_VIDEO_VGA 1
+#define FRANK_VIDEO_VGA_BASE 30
 
 // PIO instance per driver, and the GPIO base each instance needs
 // (-DFRANK_PIO_<driver>=n and -DFRANK_PIO<n>_GPIO_BASE=16 override them)

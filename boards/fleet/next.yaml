@@ -52,8 +52,6 @@ pins:
   link_db_out: 41
   link_db_in: 42
   link_run: 43
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_next
 signature:
   0: high

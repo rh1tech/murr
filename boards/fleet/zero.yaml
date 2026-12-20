@@ -6,7 +6,7 @@ name: zeroFRANK
 slug: zero
 mcu: rp2350a
 role: single
-target: null
+target: ZF
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD
@@ -30,8 +30,6 @@ pins:
   psram_cs: 8
   led_plain: 25
   pio_usb_dp: 20
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_zerofrank
 signature:
   2: float

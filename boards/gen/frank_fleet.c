@@ -98,35 +98,11 @@ static const pinsig_entry_t sig_zerofrank[] = {
     { 20, PINSIG_HIGH },
 };
 
-/* This said "oldskoolfrank drives PS/2 through bare 1K series resistors
- * with no pull-up to 3V3, so GP0..3 float where frank_pga's are held
- * high", and expected all four to float. Every part of that is wrong,
- * and it was wrong when it was written rather than overtaken by a board
- * revision — the netlist has not changed.
- *
- * R10-R13 are 1K to +3V3, not series resistors into the connector. The
- * generator prints one hop, so `GPIO0 -> R10[1K].pin1` says nothing
- * about where R10's other end goes, and it was read as though it went to
- * the MDC-036. It goes to the rail. All four pins are held high, exactly
- * as frank_pga's are through its 10K.
- *
- * The cost was not four wrong entries, it was the identification: with
- * GP0-3 high and everything else in the old signature agreeing, a real
- * oldskoolfrank matched frank_pga's whole signature and only three of
- * its own seven. It reported itself as a FRANK PGA, confidently, and
- * would have gone on doing so.
- *
- * What actually separates the two is the ESP-01S strapping. Both boards
- * carry an ESP-01S on the same UART, but oldskoolfrank alone brings
- * GPIO2 and GPIO0 back to the MCU — GP23 and GP24, through 1K, each with
- * a 10K pull-up to 3V3 of its own (R1/R3 and R2/R4). Both read high, and
- * they do so with no module fitted, because those four resistors are on
- * the carrier rather than on the ESP. frank_pga leaves both pins
- * unconnected. */
-static const pinsig_entry_t sig_oldskoolfrank[] = {
-    /* R10-R13, 1K to 3V3 */
-    /* ESP GPIO2/GPIO0, 1K+10K */
-    /* the module's PSRAM CS */
+/* FRANK Oldskool, from the rev 2.00 netlist. R10-R13 are 1K to +3V3, so
+ * GP0-3 read high; GP23 and GP24 reach the ESP-01S's GPIO2 and GPIO0
+ * through 1K, each with a 10K pull-up on the carrier, so both read high
+ * with no module fitted - which is what separates it from frank_pga. */
+static const pinsig_entry_t sig_oldskool[] = {
     { 0, PINSIG_HIGH },
     { 1, PINSIG_HIGH },
     { 2, PINSIG_HIGH },
@@ -447,6 +423,24 @@ static const pinsig_entry_t sig_next_b[] = {
     { 47, PINSIG_HIGH },
 };
 
+/* From the schematic, confirmed on the bench (11/11): the PS/2 lines and
+ * mouse pull-ups, the ESP-01S strapping pins, the MAX232 side's 4.7K
+ * pull-ups on GP39 and GP42, the SDIO copy's 10K on DAT0 (GP43) and none
+ * on its clock (GP40), and the module's PSRAM select. */
+static const pinsig_entry_t sig_frank_pga_b[] = {
+    { 0, PINSIG_HIGH },
+    { 1, PINSIG_HIGH },
+    { 2, PINSIG_HIGH },
+    { 3, PINSIG_HIGH },
+    { 23, PINSIG_HIGH },
+    { 24, PINSIG_HIGH },
+    { 39, PINSIG_HIGH },
+    { 42, PINSIG_HIGH },
+    { 43, PINSIG_HIGH },
+    { 40, PINSIG_FLOAT },
+    { 47, PINSIG_HIGH },
+};
+
 const frank_board_desc_t frank_board_table[] = {
 
 {
@@ -477,9 +471,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_frank_a, .sig_len = 4,
     .flash_bytes = 0u, .psram_bytes = 0u,
     .manual_note = "JP1: pin6-7 closes tape onto GP22; pin1 selects the audio mux; pin4 un-shuts the PAM8403.",
@@ -507,9 +501,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_frank_pga, .sig_len = 10,
     .flash_bytes = 0u, .psram_bytes = 0u,
     .manual_note = "S1 selects the USB mux; JP1 selects the audio mux and the PAM8403 shutdown. Neither is reachable from firmware.",
@@ -540,9 +534,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_megafrank, .sig_len = 6,
     .flash_bytes = 0u, .psram_bytes = 8388608u,
     .manual_note = "S1-1 and S1-2 are the two SELECT BITS of the audio mux, not two enables: 10=TDA/I2S, 01=TurboSound, 00=PWM, 11=GROUND (silence). Turning both on is silence. S1-6 un-shuts the PAM8403; S1 9-3 closes tape onto GP22. S10 connects the SPI PSRAM's SO to GP34 - with it off the part cannot answer. S9 selects the USB mux.",
@@ -568,9 +562,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = NULL, .sig_len = 0,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "S1 selects the USB mux (device vs host).",
@@ -596,9 +590,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_minifrank, .sig_len = 4,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "S2: 1-4 closes tape onto GP22; 2 selects the audio mux. S1 selects the USB mux. J13 carries I2S off-board to a TurboSound daughtercard.",
@@ -624,54 +618,33 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_zerofrank, .sig_len = 4,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = NULL,
 },
 
 {
-    /* PGA2350, so the 8 MB that answers on GP47 belongs to the module
-     * and not to this carrier. Without saying so, that PSRAM vetoed this
-     * descriptor out of its own identification and the board reported
-     * itself as a FRANK. */
-    /* HDMI and VGA are the same eight pins, and which socket they reach
-     * is decided by three solder jumpers.
+    /* Revision 2.00, frank-lab/frank_oldskool. It replaces OldSkoolFRANK,
+     * which was never released, and keeps its slug because the pins that
+     * identify a board are the same on both.
      *
-     * GP12-19 each drive a 220R resistor. On the HDMI side the eight
-     * legs are four differential pairs; JP3, JP4 and JP5 short each
-     * colour pair's two legs together, which turns them into one node
-     * feeding one pin of the DSUB-15 — blue on GP12/13, green on GP14/15,
-     * red on GP16/17, with GP18 and GP19 going straight to HSYNC and
-     * VSYNC. That is the fleet's ladder order, B0 B1 G0 G1 R0 R1 HS VS,
-     * so the HSTX VGA backend drives it unmodified.
-     *
-     * The two resistors per colour are equal rather than weighted, so
-     * the four codes give three levels and not four: 01 and 10 are the
-     * same voltage. Worth knowing when the greys look coarser here than
-     * on megafrank, which uses a real 2R/R ladder.
-     *
-     * Both outputs are declared, because either can be jumpered and an
-     * operator can still ask for the other by holding H at boot. Which
-     * one comes up unasked is video_default below. */
-    /* The one board whose ESP-01S strapping pins reach the
-     * MCU. Recorded so the short sweep leaves them alone and
-     * so the signature's claim on them has a stated source;
-     * nothing drives them, because with CH_PD unconnected and
-     * RST on SW3 there is no way to make the part sample
-     * them. */
-    /* VGA unless somebody says otherwise. The detector cannot see a
-     * solder jumper, so on this board alone the descriptor knows better
-     * than the probe - see board_desc.h and video_select.h. */
-    /* The TDA1545A calls word-select high the left channel where I2S
-     * calls it the right, so left and right came out of the sides they
-     * are not named after. Heard on the bench; the board's own wiring
-     * from the DAC to the jack was traced and is conventional. */
-    .id = FRANK_BOARD_OLDSKOOLFRANK, .name = "OldSkoolFRANK", .slug = "oldskool",
+     * A PGA2350, so the 8 MB that answers on GP47 belongs to the module;
+     * the carrier only adds R43, a 10K pull-up on that chip select. */
+    /* HDMI and VGA are the same eight pins, and the builder decides which
+     * socket is live. GP12-19 each drive a dual-footprint resistor, 270R for
+     * HDMI or the VGA ladder value (1K/330R per colour, 100R on the syncs),
+     * and JP3-JP5 join each colour's two legs into one DE-15 line. */
+    /* The DB9 is a NES pad port - CLK, LATCH, DATA1, DATA2 on the fleet's
+     * pins - not the Atari-style direct wiring the first design had. */
+    /* JP6 fits one of two DACs on the same I2S lines: U7 TDA1545A (closed)
+     * or U9 TDA1387T (open). The firmware cannot read the jumper, so the
+     * board has both I2S sources (CAP_AUDIO_TDA1545A). */
+    .id = FRANK_BOARD_OLDSKOOL, .name = "FRANK Oldskool", .slug = "oldskool",
     .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_SINGLE,
-    .caps = CAP_SD | CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_AUDIO_I2S | CAP_AUDIO_AMP | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_USB_MUX | CAP_PS2 | CAP_GAMEPAD_DB9 | CAP_TAPE_IN | CAP_ESP01 | CAP_LED_PLAIN,
+    .caps = CAP_SD | CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_AUDIO_I2S | CAP_AUDIO_TDA1545A | CAP_AUDIO_AMP | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_USB_MUX | CAP_PS2 | CAP_GAMEPAD_NES | CAP_TAPE_IN | CAP_ESP01 | CAP_LED_PLAIN,
     .pico_socket = false, .module_memory = true,
     .pins = {
         .uart_tx = 0, .uart_rx = 1, .ps2_kb_clk = 2, .ps2_kb_dat = 3,
@@ -688,12 +661,12 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_VGA, .i2s_lr_swapped = true,
-    .sig = sig_oldskoolfrank, .sig_len = 9,
+    .sig = sig_oldskool, .sig_len = 9,
     .flash_bytes = 0u, .psram_bytes = 0u,
-    .manual_note = "Video is chosen by solder jumpers JP3/JP4/JP5, not by firmware: closed is VGA on J11, open is HDMI on J10. VGA is what comes up unasked; hold H at boot for the other. The DAC is a TDA1545A, not a TDA1387, into an LM358 rather than a PAM8403. S2 selects the USB mux.",
+    .manual_note = "Video is HDMI or VGA by what is soldered (JP3-JP5): flash the HDMI or VGA image to match. JP6 picks the DAC: open is a TDA1387T, test it with TDA (I2S); closed is a TDA1545A, test it with TDA1545A (I2S). S2 selects the USB mux.",
 },
 
 /* One descriptor for Core 2 and Core 2U.
@@ -733,9 +706,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = 20, .link_b_data = 30, .link_fs = 40,
-        .link_db_out = 41, .link_db_in = 42, .link_run = PIN_NC,
+        .link_db_out = 41, .link_db_in = 42, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_core2_master, .sig_len = 6,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "Covers Core 2 and Core 2U. Tape (GP45), the USB hub and the mux (S5) are on the U revision only - on a plain Core 2 those rows have nothing to find. GP43 is drawn to the slave RUN pin but the net does not exist on either revision; FS (GP40) is the reboot request instead.",
@@ -777,9 +750,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = 1, .link_b_data = 11, .link_fs = 21,
-        .link_db_out = 23, .link_db_in = 22, .link_run = PIN_NC,
+        .link_db_out = 23, .link_db_in = 22, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_core2_slave, .sig_len = 6,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "Covers the Core 2, Core 2U and FRANK Next slaves, which are pin-identical and cannot be told apart from this half. LD2 (WS2812B, GP27) is on FRANK Next only - on either Core 2 that row has nothing to light.",
@@ -839,9 +812,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = 20, .link_b_data = 30, .link_fs = 40,
-        .link_db_out = 41, .link_db_in = 42, .link_run = 43,
+        .link_db_out = 41, .link_db_in = 42, .link_run = 43, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_next, .sig_len = 9,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "JP2 is two switches: UART_SEL gives the ESP8266 to this chip or to the CH343P, and USB_SEL gives the USB-C port to the CH343P or to the slave. The ESP row can only pass with UART_SEL on the RP side. S7 selects the master's USB between the hub and the second port.",
@@ -921,9 +894,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_z0pa, .sig_len = 10,
     .flash_bytes = 0u, .psram_bytes = 0u,
     .manual_note = "Waveshare RP2350-PiZero. HDMI is driven from the PIO on GP32-39, not HSTX, and shows the text page rather than the desktop - 320x240 is what that driver scans. The PCM5122 audio hat, if fitted, sits on I2S GP18/19 with I2C on GP2/GP3.",
@@ -1014,9 +987,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = 0, .host_bus_len = 30, .host_clk = 29, .host_reset = 28,
         .host_ready = 27, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_xt8086, .sig_len = 10,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "The 8086 (U5) has no clock unless firmware makes one on GP29, and R69 holds it in reset unless GP28 is driven, so it executes nothing and its bus stays high-Z - which is what lets the rig test the rest of the board. Nothing here starts it. Video is VGA through the MS9288A to the HDMI socket; there is no VGA connector. S2-1/S2-2 put left/right onto the HDMI audio, S2-3 turns on the speaker, which gets the two mixed - only the jack tells left from right. JP4-JP6 bridge the same three. S1 selects the USB mux. No UART header: the console is SWD on J5 only. D1 is on GP25/BHE and belongs to the CPU.",
@@ -1072,9 +1045,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = 20, .kbd_row_base = 30, .kbd_col_len = 10, .kbd_row_len = 4,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_zx, .sig_len = 12,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "S9 selects the USB mux: the USB-C port, or the hub and its three USB-A ports. The ESP-01's RST and GPIO0 are on GP38/GP39, so a silent module is reset once before the row gives up. The keyboard is Tests > ZX Keyboard; CAPS SHIFT + SPACE closes it from the board itself.",
@@ -1131,9 +1104,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_z0, .sig_len = 10,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "Speaker on J3, headphones on J4 (L/GND/R). Use the z0 image: keyboard and mouse on J7 (PIO-USB, GP21/GP22), USB console on J8, UART console on J1 pins 8/10. The rp2350b image runs too, without a keyboard.",
@@ -1179,9 +1152,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .i2s_clk_swapped = true,
     .hdmi_pairs = HDMI_PAIRS(HDMI_PAIR(1, 1), HDMI_PAIR(0, 1), HDMI_PAIR(3, 1), HDMI_PAIR(2, 1)),
     .sig = sig_olimex_rp2350pc, .sig_len = 7,
@@ -1224,9 +1197,9 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_nano, .sig_len = 6,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = NULL,
@@ -1245,7 +1218,7 @@ const frank_board_desc_t frank_board_table[] = {
     /* A BC850 squaring the tape input, as on rev A. */
     .id = FRANK_BOARD_NEXT_B, .name = "FRANK Next rev B", .slug = "next_b",
     .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_MASTER,
-    .caps = CAP_PSRAM_QMI | CAP_SD | CAP_SD_4BIT | CAP_VIDEO_HDMI | CAP_AUDIO_I2S | CAP_AUDIO_CODEC_I2C | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_USB_MUX | CAP_TAPE_IN | CAP_RTC_RV3032 | CAP_I2C | CAP_LED_WS2812 | CAP_LINK,
+    .caps = CAP_PSRAM_QMI | CAP_SD | CAP_SD_4BIT | CAP_VIDEO_HDMI | CAP_AUDIO_I2S | CAP_AUDIO_CODEC_I2C | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_USB_MUX | CAP_TAPE_IN | CAP_RTC_RV3032 | CAP_I2C | CAP_LED_WS2812 | CAP_LINK | CAP_LINK_RUN | CAP_IO_PCF8574 | CAP_RF_RM2,
     .pico_socket = false, .module_memory = false,
     .pins = {
         .uart_tx = 46, .uart_rx = 45, .ps2_kb_clk = PIN_NC, .ps2_kb_dat = PIN_NC,
@@ -1262,12 +1235,189 @@ const frank_board_desc_t frank_board_table[] = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = 20, .link_b_data = 30, .link_fs = 40,
-        .link_db_out = 41, .link_db_in = 42, .link_run = PIN_NC,
+        .link_db_out = 41, .link_db_in = 42, .link_run = PIN_NC, .xp_slave_run = 0,
+        .xp_sd_cd = 1, .xp_usb_hub = 3, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = sig_next_b, .sig_len = 9,
     .flash_bytes = 16777216u, .psram_bytes = 8388608u,
     .manual_note = "The slave's RUN is the PCF8574's P0 (I2C 0x20), not a GPIO. The USB mux takes the master's USB to the hub, or to the USB-C socket when BOOT is held at reset; the PCF8574's P2/P3 force it either way.",
+},
+
+{
+    /* murmulator hardware/frank_pga rev 2.00, "single PGA2350, M2 pinout".
+     * The first FRANK PGA's pins with a DS3231 on GP28/29, an RS232 port and
+     * the card wired twice: SPI on GP4-7, which is what this tests, and
+     * 4-bit SDIO on GP40/41/43-46 in parallel. Composite is one pin, GP30
+     * (FRANK_VIDEO_OUT=cvbs), not the 8-pin DAC of rev A. */
+    /* The ESP-01 and the RS232 share UART1 on GP38/39. The MAX232's receive
+     * outputs reach the ESP lines only through Schottkys and sit high with
+     * nothing on J7, so the ESP row works with the port idle. */
+    .id = FRANK_BOARD_FRANK_PGA_B, .name = "FRANK PGA rev B", .slug = "pga_b",
+    .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_SD | CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_VIDEO_COMPOSITE | CAP_AUDIO_I2S | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_USB_MUX | CAP_PS2 | CAP_TAPE_IN | CAP_I2C | CAP_RTC_DS3231 | CAP_ESP01 | CAP_LED_PLAIN,
+    .pico_socket = false, .module_memory = true,
+    .pins = {
+        .uart_tx = 0, .uart_rx = 1, .ps2_kb_clk = 2, .ps2_kb_dat = 3,
+        .ps2_ms_clk = 0, .ps2_ms_dat = 1, .sd_dat0 = 4, .sd_cs = 5,
+        .sd_clk = 6, .sd_cmd = 7, .sd_dat1 = PIN_NC, .sd_dat2 = PIN_NC,
+        .i2s_data = 9, .i2s_clk_base = 10, .i2s_mclk = PIN_NC, .pwm_l = PIN_NC,
+        .pwm_r = PIN_NC, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 12,
+        .psram_cs = PIN_NC, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = PIN_NC, .led_plain = 25, .esp_uart_tx = 38, .esp_uart_rx = 39,
+        .esp_reset = 36, .esp_gpio0 = 24, .esp_gpio2 = 23, .pad_latch = PIN_NC,
+        .pad_clk = PIN_NC, .pad_d1 = PIN_NC, .pad_d2 = PIN_NC, .tape_in = 22,
+        .i2c_sda = 28, .i2c_scl = 29, .onewire = PIN_NC, .pio_usb_dp = PIN_NC,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = 30,
+    },
+    .sig = sig_frank_pga_b, .sig_len = 11,
+    .flash_bytes = 0u, .psram_bytes = 0u,
+    .manual_note = "ESP-01 and RS232 share GP38/39: leave J7 unplugged for the ESP row. JP2 lets the RP reset the ESP. JP1 drops the mouse pull-ups when J10 is the UART. The USB mux is a switch.",
+},
+
+{
+    .id = FRANK_BOARD_FRUIT_JAM, .name = "Adafruit Fruit Jam", .slug = "fruitjam",
+    .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_VIDEO_HDMI | CAP_SD | CAP_SD_4BIT | CAP_AUDIO_I2S | CAP_I2C | CAP_AUDIO_CODEC_I2C | CAP_LED_PLAIN | CAP_LED_WS2812 | CAP_USB_DEVICE | CAP_PIO_USB | CAP_PSRAM_QMI,
+    .pico_socket = false, .module_memory = false,
+    .pins = {
+        .uart_tx = 8, .uart_rx = 9, .ps2_kb_clk = PIN_NC, .ps2_kb_dat = PIN_NC,
+        .ps2_ms_clk = PIN_NC, .ps2_ms_dat = PIN_NC, .sd_dat0 = 36, .sd_cs = 39,
+        .sd_clk = 34, .sd_cmd = 35, .sd_dat1 = 37, .sd_dat2 = 38,
+        .i2s_data = 24, .i2s_clk_base = 26, .i2s_mclk = 25, .pwm_l = PIN_NC,
+        .pwm_r = PIN_NC, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 12,
+        .psram_cs = 47, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = 32, .led_plain = 29, .esp_uart_tx = PIN_NC, .esp_uart_rx = PIN_NC,
+        .esp_reset = PIN_NC, .esp_gpio0 = PIN_NC, .esp_gpio2 = PIN_NC, .pad_latch = PIN_NC,
+        .pad_clk = PIN_NC, .pad_d1 = PIN_NC, .pad_d2 = PIN_NC, .tape_in = PIN_NC,
+        .i2c_sda = 20, .i2c_scl = 21, .onewire = PIN_NC, .pio_usb_dp = 1,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
+    },
+    .sig = NULL, .sig_len = 0,
+    .flash_bytes = 16777216u, .psram_bytes = 8388608u,
+    .manual_note = NULL,
+},
+
+{
+    .id = FRANK_BOARD_PICO_DV, .name = "Pimoroni Pico DV Demo Base", .slug = "picodv",
+    .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_SD | CAP_AUDIO_I2S | CAP_AUDIO_MUX | CAP_PS2 | CAP_LED_PLAIN | CAP_USB_DEVICE | CAP_USB_HOST | CAP_PSRAM_QMI,
+    .pico_socket = false, .module_memory = false,
+    .pins = {
+        .uart_tx = 20, .uart_rx = 21, .ps2_kb_clk = 14, .ps2_kb_dat = 15,
+        .ps2_ms_clk = PIN_NC, .ps2_ms_dat = PIN_NC, .sd_dat0 = 19, .sd_cs = 22,
+        .sd_clk = 5, .sd_cmd = 18, .sd_dat1 = PIN_NC, .sd_dat2 = PIN_NC,
+        .i2s_data = 26, .i2s_clk_base = 27, .i2s_mclk = PIN_NC, .pwm_l = 27,
+        .pwm_r = 26, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 6,
+        .psram_cs = 47, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = PIN_NC, .led_plain = 25, .esp_uart_tx = PIN_NC, .esp_uart_rx = PIN_NC,
+        .esp_reset = PIN_NC, .esp_gpio0 = PIN_NC, .esp_gpio2 = PIN_NC, .pad_latch = PIN_NC,
+        .pad_clk = PIN_NC, .pad_d1 = PIN_NC, .pad_d2 = PIN_NC, .tape_in = PIN_NC,
+        .i2c_sda = PIN_NC, .i2c_scl = PIN_NC, .onewire = PIN_NC, .pio_usb_dp = PIN_NC,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
+    },
+    .sig = NULL, .sig_len = 0,
+    .flash_bytes = 16777216u, .psram_bytes = 8388608u,
+    .manual_note = NULL,
+},
+
+{
+    .id = FRANK_BOARD_TAILWIND, .name = "UKTailwind Pico Computer 3", .slug = "tailwind",
+    .mcu = FRANK_MCU_RP2350B, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_VIDEO_HDMI | CAP_SD | CAP_AUDIO_I2S | CAP_I2C | CAP_RTC_DS3231 | CAP_PS2 | CAP_GAMEPAD_NES | CAP_LED_PLAIN | CAP_USB_DEVICE | CAP_USB_HOST | CAP_USB_HUB | CAP_PSRAM_QMI,
+    .pico_socket = false, .module_memory = false,
+    .pins = {
+        .uart_tx = 8, .uart_rx = 9, .ps2_kb_clk = 2, .ps2_kb_dat = 3,
+        .ps2_ms_clk = 0, .ps2_ms_dat = 1, .sd_dat0 = 28, .sd_cs = 33,
+        .sd_clk = 30, .sd_cmd = 31, .sd_dat1 = PIN_NC, .sd_dat2 = PIN_NC,
+        .i2s_data = 22, .i2s_clk_base = 10, .i2s_mclk = PIN_NC, .pwm_l = PIN_NC,
+        .pwm_r = PIN_NC, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 12,
+        .psram_cs = 47, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = PIN_NC, .led_plain = 25, .esp_uart_tx = PIN_NC, .esp_uart_rx = PIN_NC,
+        .esp_reset = PIN_NC, .esp_gpio0 = PIN_NC, .esp_gpio2 = PIN_NC, .pad_latch = 7,
+        .pad_clk = 4, .pad_d1 = 6, .pad_d2 = PIN_NC, .tape_in = PIN_NC,
+        .i2c_sda = 20, .i2c_scl = 21, .onewire = PIN_NC, .pio_usb_dp = PIN_NC,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
+    },
+    .sig = NULL, .sig_len = 0,
+    .flash_bytes = 16777216u, .psram_bytes = 8388608u,
+    .manual_note = NULL,
+},
+
+{
+    .id = FRANK_BOARD_M1, .name = "Murmulator 1 (Pico 2)", .slug = "m1",
+    .mcu = FRANK_MCU_RP2350A, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_VIDEO_COMPOSITE | CAP_SD | CAP_AUDIO_I2S | CAP_AUDIO_MUX | CAP_PS2 | CAP_GAMEPAD_NES | CAP_LED_PLAIN | CAP_USB_DEVICE | CAP_USB_HOST,
+    .pico_socket = true, .module_memory = true,
+    .pins = {
+        .uart_tx = 0, .uart_rx = 1, .ps2_kb_clk = 0, .ps2_kb_dat = 1,
+        .ps2_ms_clk = 14, .ps2_ms_dat = 15, .sd_dat0 = 4, .sd_cs = 5,
+        .sd_clk = 2, .sd_cmd = 3, .sd_dat1 = PIN_NC, .sd_dat2 = PIN_NC,
+        .i2s_data = 26, .i2s_clk_base = 27, .i2s_mclk = PIN_NC, .pwm_l = 27,
+        .pwm_r = 26, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 6,
+        .psram_cs = PIN_NC, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = PIN_NC, .led_plain = 25, .esp_uart_tx = PIN_NC, .esp_uart_rx = PIN_NC,
+        .esp_reset = PIN_NC, .esp_gpio0 = PIN_NC, .esp_gpio2 = PIN_NC, .pad_latch = 15,
+        .pad_clk = 14, .pad_d1 = 16, .pad_d2 = PIN_NC, .tape_in = PIN_NC,
+        .i2c_sda = PIN_NC, .i2c_scl = PIN_NC, .onewire = PIN_NC, .pio_usb_dp = PIN_NC,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
+    },
+    .sig = NULL, .sig_len = 0,
+    .flash_bytes = 0u, .psram_bytes = 0u,
+    .manual_note = NULL,
+},
+
+{
+    .id = FRANK_BOARD_OLIMEX_PICO_PC, .name = "Olimex PICO-OP (Pico 2)", .slug = "picopc",
+    .mcu = FRANK_MCU_RP2350A, .role = FRANK_ROLE_SINGLE,
+    .caps = CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_SD | CAP_AUDIO_PWM | CAP_PS2 | CAP_GAMEPAD_NES | CAP_LED_PLAIN | CAP_USB_DEVICE | CAP_USB_HOST,
+    .pico_socket = true, .module_memory = true,
+    .pins = {
+        .uart_tx = 0, .uart_rx = 1, .ps2_kb_clk = 0, .ps2_kb_dat = 1,
+        .ps2_ms_clk = 2, .ps2_ms_dat = 3, .sd_dat0 = 4, .sd_cs = 22,
+        .sd_clk = 6, .sd_cmd = 7, .sd_dat1 = PIN_NC, .sd_dat2 = PIN_NC,
+        .i2s_data = PIN_NC, .i2s_clk_base = PIN_NC, .i2s_mclk = PIN_NC, .pwm_l = 28,
+        .pwm_r = 27, .pcm_i2s_data = PIN_NC, .pcm_i2s_clk_base = PIN_NC, .video_base = 12,
+        .psram_cs = PIN_NC, .psram_soft_sclk = PIN_NC, .psram_soft_mosi = PIN_NC, .psram_soft_miso = PIN_NC,
+        .led_ws2812 = PIN_NC, .led_plain = 25, .esp_uart_tx = PIN_NC, .esp_uart_rx = PIN_NC,
+        .esp_reset = PIN_NC, .esp_gpio0 = PIN_NC, .esp_gpio2 = PIN_NC, .pad_latch = 9,
+        .pad_clk = 5, .pad_d1 = 20, .pad_d2 = 21, .tape_in = PIN_NC,
+        .i2c_sda = PIN_NC, .i2c_scl = PIN_NC, .onewire = PIN_NC, .pio_usb_dp = PIN_NC,
+        .ay_rclk = PIN_NC, .ay_srclk = PIN_NC, .ay_ser = PIN_NC, .dip = PIN_NC,
+        .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
+        .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
+        .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
+    },
+    .hdmi_pairs = HDMI_PAIRS(HDMI_PAIR(0, 0), HDMI_PAIR(1, 0), HDMI_PAIR(3, 0), HDMI_PAIR(2, 0)),
+    .sig = NULL, .sig_len = 0,
+    .flash_bytes = 0u, .psram_bytes = 0u,
+    .manual_note = NULL,
 },
 
 };
@@ -1336,9 +1486,9 @@ static const frank_board_desc_t fallback_desc = {
         .kbd_col_base = PIN_NC, .kbd_row_base = PIN_NC, .kbd_col_len = 0, .kbd_row_len = 0,
         .host_bus_base = PIN_NC, .host_bus_len = 0, .host_clk = PIN_NC, .host_reset = PIN_NC,
         .host_ready = PIN_NC, .link_a_data = PIN_NC, .link_b_data = PIN_NC, .link_fs = PIN_NC,
-        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC,
+        .link_db_out = PIN_NC, .link_db_in = PIN_NC, .link_run = PIN_NC, .xp_slave_run = PIN_NC,
+        .xp_sd_cd = PIN_NC, .xp_usb_hub = PIN_NC, .cvbs = PIN_NC,
     },
-    .video_default = VIDEO_AUTO, .i2s_lr_swapped = false,
     .sig = NULL, .sig_len = 0,
     .flash_bytes = 0u, .psram_bytes = 0u,
     .manual_note = "SELECT A BOARD before testing:  Board > Set Board (Alt+B).  Until then only the pin conventions common to the whole fleet are assumed - video GP12-19, PS/2 GP2-3, microSD GP4-7, I2S GP9-11 - enough to draw this screen and not enough to test anything.",

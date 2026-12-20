@@ -10,16 +10,16 @@ python tools/build_rp2040_uat.py --input-usb
 
 The first builds `*-input.uf2` (USB CDC console, no USB host). The second
 builds `*-input-usb.uf2` (native USB host, UART console). Both sets include
-M1P1, M2P1, PCP1 (`PCp1` prefix), and Z0P1. Native host takes the USB port,
+M1P1, M2P1, OPP1 (`OPp1` prefix), and Z0P1. Native host takes the USB port,
 so use a 3.3 V USB-to-UART adapter with a common ground, TX/RX crossed,
 115200 baud, 8N1. Wired inputs are deliberately not initialized in that
-variant: UART shares pins with PS/2 on M1P1/M2P1/PCP1, NES on Z0P1.
+variant: UART shares pins with PS/2 on M1P1/M2P1/OPP1, NES on Z0P1.
 
 | Board | PS/2 keyboard CLK/DATA | PS/2 mouse CLK/DATA | NES CLK/LATCH/DATA1/DATA2 | UART TX/RX |
 |---|---|---|---|---|
 | M1P1 | 0/1 | — | 14/15/16/— | 0/1 |
 | M2P1 | 2/3 | 0/1 | 20/21/26/27 | 0/1 |
-| PCP1 | 0/1 | 2/3 | 8/9/20/21 | 0/1 |
+| OPP1 | 0/1 | 2/3 | 8/9/20/21 | 0/1 |
 | Z0P1 | 0/1 | — | 4/5/6/7 | 4/5 |
 
 Live events are printed by default. `~C events off~` disables event logging

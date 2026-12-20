@@ -6,12 +6,9 @@ name: FRANK PGA
 slug: pga
 mcu: rp2350b
 role: single
-target: M2
+target: PA
 target_differences:
     psram_cs: the PGA2350 module carries the PSRAM (module_memory) on GP47
-    pwm_l: frank-test sets pwm_* only on boards with no I2S at all; here PWM reaches the same
-      I2S pins through the audio mux, which is what boards/m2.yaml audio.pwm records
-    pwm_r: as pwm_l
 caps:
 - CAP_SD
 - CAP_VIDEO_HDMI
@@ -57,8 +54,6 @@ pins:
   tape_in: 22
   i2c_sda: 28
   i2c_scl: 29
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_frank_pga
 signature:
   0: high

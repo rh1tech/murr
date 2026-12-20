@@ -57,8 +57,6 @@
    "tape_in": 22,
    "dip": 22
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_frank_a",
   "signature": {
    "2": "high",
@@ -85,11 +83,9 @@
   "slug": "pga",
   "mcu": "rp2350b",
   "role": "single",
-  "target": "M2",
+  "target": "PA",
   "target_differences": {
-   "psram_cs": "the PGA2350 module carries the PSRAM (module_memory) on GP47",
-   "pwm_l": "frank-test sets pwm_* only on boards with no I2S at all; here PWM reaches the same I2S pins through the audio mux, which is what boards/m2.yaml audio.pwm records",
-   "pwm_r": "as pwm_l"
+   "psram_cs": "the PGA2350 module carries the PSRAM (module_memory) on GP47"
   },
   "caps": [
    "CAP_SD",
@@ -138,8 +134,6 @@
    "i2c_sda": 28,
    "i2c_scl": 29
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_frank_pga",
   "signature": {
    "0": "high",
@@ -174,7 +168,10 @@
   "slug": "mega",
   "mcu": "rp2350b",
   "role": "single",
-  "target": null,
+  "target": "MF",
+  "target_differences": {
+   "psram_cs": "the descriptor tests the second PSRAM on soft SPI (CS 31); the target names the PGA2350 module's own on GP47"
+  },
   "caps": [
    "CAP_PSRAM_SOFTSPI",
    "CAP_SD",
@@ -236,8 +233,6 @@
    "ay_ser": 11,
    "dip": 22
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_megafrank",
   "signature": {
    "0": "high",
@@ -268,7 +263,7 @@
   "slug": "micro",
   "mcu": "rp2350a",
   "role": "single",
-  "target": null,
+  "target": "MC",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",
@@ -295,8 +290,6 @@
    "psram_cs": 8,
    "led_plain": 25
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": null,
   "signature": {},
   "flash_bytes": 16777216,
@@ -311,7 +304,7 @@
   "slug": "mini",
   "mcu": "rp2350a",
   "role": "single",
-  "target": "M2",
+  "target": "MN",
   "target_differences": {
    "pwm_l": "frank-test sets pwm_* only on boards with no I2S at all; here PWM reaches the same I2S pins through the audio mux, which is what boards/m2.yaml audio.pwm records",
    "pwm_r": "as pwm_l"
@@ -366,8 +359,6 @@
    "i2c_sda": 28,
    "i2c_scl": 29
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_minifrank",
   "signature": {
    "2": "high",
@@ -392,7 +383,7 @@
   "slug": "zero",
   "mcu": "rp2350a",
   "role": "single",
-  "target": null,
+  "target": "ZF",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",
@@ -418,8 +409,6 @@
    "led_plain": 25,
    "pio_usb_dp": 20
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_zerofrank",
   "signature": {
    "2": "float",
@@ -436,24 +425,28 @@
  },
  {
   "order": 6,
-  "id": "FRANK_BOARD_OLDSKOOLFRANK",
-  "name": "OldSkoolFRANK",
+  "id": "FRANK_BOARD_OLDSKOOL",
+  "name": "FRANK Oldskool",
   "slug": "oldskool",
   "mcu": "rp2350b",
   "role": "single",
-  "target": null,
+  "target": "OS",
+  "target_differences": {
+   "psram_cs": "the PGA2350 module carries the PSRAM (module_memory) on GP47"
+  },
   "caps": [
    "CAP_SD",
    "CAP_VIDEO_HDMI",
    "CAP_VIDEO_VGA",
    "CAP_AUDIO_I2S",
+   "CAP_AUDIO_TDA1545A",
    "CAP_AUDIO_AMP",
    "CAP_USB_DEVICE",
    "CAP_USB_HOST",
    "CAP_USB_HUB",
    "CAP_USB_MUX",
    "CAP_PS2",
-   "CAP_GAMEPAD_DB9",
+   "CAP_GAMEPAD_NES",
    "CAP_TAPE_IN",
    "CAP_ESP01",
    "CAP_LED_PLAIN"
@@ -485,9 +478,7 @@
    "pad_d2": 27,
    "tape_in": 22
   },
-  "video_default": "vga",
-  "i2s_lr_swapped": true,
-  "signature_name": "sig_oldskoolfrank",
+  "signature_name": "sig_oldskool",
   "signature": {
    "0": "high",
    "1": "high",
@@ -501,20 +492,14 @@
   },
   "flash_bytes": 0,
   "psram_bytes": 0,
-  "manual_note": "Video is chosen by solder jumpers JP3/JP4/JP5, not by firmware: closed is VGA on J11, open is HDMI on J10. VGA is what comes up unasked; hold H at boot for the other. The DAC is a TDA1545A, not a TDA1387, into an LM358 rather than a PAM8403. S2 selects the USB mux.",
+  "manual_note": "Video is HDMI or VGA by what is soldered (JP3-JP5): flash the HDMI or VGA image to match. JP6 picks the DAC: open is a TDA1387T, test it with TDA (I2S); closed is a TDA1545A, test it with TDA1545A (I2S). S2 selects the USB mux.",
   "inline_notes": [
-   "PGA2350, so the 8 MB that answers on GP47 belongs to the module\nand not to this carrier. Without saying so, that PSRAM vetoed this\ndescriptor out of its own identification and the board reported\nitself as a FRANK.",
-   "HDMI and VGA are the same eight pins, and which socket they reach\nis decided by three solder jumpers.\n\nGP12-19 each drive a 220R resistor. On the HDMI side the eight\nlegs are four differential pairs; JP3, JP4 and JP5 short each\ncolour pair's two legs together, which turns them into one node\nfeeding one pin of the DSUB-15 — blue on GP12/13, green on GP14/15,\nred on GP16/17, with GP18 and GP19 going straight to HSYNC and\nVSYNC. That is the fleet's ladder order, B0 B1 G0 G1 R0 R1 HS VS,\nso the HSTX VGA backend drives it unmodified.\n\nThe two resistors per colour are equal rather than weighted, so\nthe four codes give three levels and not four: 01 and 10 are the\nsame voltage. Worth knowing when the greys look coarser here than\non megafrank, which uses a real 2R/R ladder.\n\nBoth outputs are declared, because either can be jumpered and an\noperator can still ask for the other by holding H at boot. Which\none comes up unasked is video_default below.",
-   "The one board whose ESP-01S strapping pins reach the\nMCU. Recorded so the short sweep leaves them alone and\nso the signature's claim on them has a stated source;\nnothing drives them, because with CH_PD unconnected and\nRST on SW3 there is no way to make the part sample\nthem.",
-   "VGA unless somebody says otherwise. The detector cannot see a\nsolder jumper, so on this board alone the descriptor knows better\nthan the probe - see board_desc.h and video_select.h.",
-   "The TDA1545A calls word-select high the left channel where I2S\ncalls it the right, so left and right came out of the sides they\nare not named after. Heard on the bench; the board's own wiring\nfrom the DAC to the jack was traced and is conventional."
+   "Revision 2.00, frank-lab/frank_oldskool. It replaces OldSkoolFRANK,\nwhich was never released, and keeps its slug because the pins that\nidentify a board are the same on both.\n\nA PGA2350, so the 8 MB that answers on GP47 belongs to the module;\nthe carrier only adds R43, a 10K pull-up on that chip select.",
+   "HDMI and VGA are the same eight pins, and the builder decides which\nsocket is live. GP12-19 each drive a dual-footprint resistor, 270R for\nHDMI or the VGA ladder value (1K/330R per colour, 100R on the syncs),\nand JP3-JP5 join each colour's two legs into one DE-15 line.",
+   "The DB9 is a NES pad port - CLK, LATCH, DATA1, DATA2 on the fleet's\npins - not the Atari-style direct wiring the first design had.",
+   "JP6 fits one of two DACs on the same I2S lines: U7 TDA1545A (closed)\nor U9 TDA1387T (open). The firmware cannot read the jumper, so the\nboard has both I2S sources (CAP_AUDIO_TDA1545A)."
   ],
-  "signature_notes": "This said \"oldskoolfrank drives PS/2 through bare 1K series resistors\nwith no pull-up to 3V3, so GP0..3 float where frank_pga's are held\nhigh\", and expected all four to float. Every part of that is wrong,\nand it was wrong when it was written rather than overtaken by a board\nrevision — the netlist has not changed.\n\nR10-R13 are 1K to +3V3, not series resistors into the connector. The\ngenerator prints one hop, so `GPIO0 -> R10[1K].pin1` says nothing\nabout where R10's other end goes, and it was read as though it went to\nthe MDC-036. It goes to the rail. All four pins are held high, exactly\nas frank_pga's are through its 10K.\n\nThe cost was not four wrong entries, it was the identification: with\nGP0-3 high and everything else in the old signature agreeing, a real\noldskoolfrank matched frank_pga's whole signature and only three of\nits own seven. It reported itself as a FRANK PGA, confidently, and\nwould have gone on doing so.\n\nWhat actually separates the two is the ESP-01S strapping. Both boards\ncarry an ESP-01S on the same UART, but oldskoolfrank alone brings\nGPIO2 and GPIO0 back to the MCU — GP23 and GP24, through 1K, each with\na 10K pull-up to 3V3 of its own (R1/R3 and R2/R4). Both read high, and\nthey do so with no module fitted, because those four resistors are on\nthe carrier rather than on the ESP. frank_pga leaves both pins\nunconnected.",
-  "signature_inline_notes": [
-   "R10-R13, 1K to 3V3",
-   "ESP GPIO2/GPIO0, 1K+10K",
-   "the module's PSRAM CS"
-  ]
+  "signature_notes": "FRANK Oldskool, from the rev 2.00 netlist. R10-R13 are 1K to +3V3, so\nGP0-3 read high; GP23 and GP24 reach the ESP-01S's GPIO2 and GPIO0\nthrough 1K, each with a 10K pull-up on the carrier, so both read high\nwith no module fitted - which is what separates it from frank_pga."
  },
  {
   "order": 7,
@@ -523,6 +508,7 @@
   "slug": "core2",
   "mcu": "rp2350b",
   "role": "master",
+  "target": "C2",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",
@@ -557,8 +543,6 @@
    "link_db_out": 41,
    "link_db_in": 42
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_core2_master",
   "signature": {
    "47": "high",
@@ -607,8 +591,6 @@
    "link_db_out": 23,
    "link_db_in": 22
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_core2_slave",
   "signature": {
    "0": "high",
@@ -683,8 +665,6 @@
    "link_db_in": 42,
    "link_run": 43
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_next",
   "signature": {
    "0": "high",
@@ -772,8 +752,6 @@
    "i2c_scl": 3,
    "pio_usb_dp": 28
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_z0pa",
   "signature": {
    "47": "high",
@@ -823,7 +801,7 @@
   "slug": "xt8086",
   "mcu": "rp2350b",
   "role": "single",
-  "target": null,
+  "target": "XT",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",
@@ -856,8 +834,6 @@
    "host_reset": 28,
    "host_ready": 27
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_xt8086",
   "signature": {
    "36": "float",
@@ -900,7 +876,7 @@
   "slug": "zx",
   "mcu": "rp2350b",
   "role": "single",
-  "target": null,
+  "target": "ZX",
   "caps": [
    "CAP_PSRAM_QMI",
    "CAP_SD",
@@ -949,8 +925,6 @@
    "kbd_col_len": 10,
    "kbd_row_len": 4
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_zx",
   "signature": {
    "0": "high",
@@ -1024,8 +998,6 @@
    "i2c_scl": 11,
    "pio_usb_dp": 21
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_z0",
   "signature": {
    "0": "float",
@@ -1098,8 +1070,6 @@
    "i2c_sda": 32,
    "i2c_scl": 33
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "i2s_clk_swapped": true,
   "hdmi_pairs": [
    "D0+",
@@ -1157,8 +1127,6 @@
    "pio_usb_dp": 20,
    "led_plain": 25
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_nano",
   "signature": {
    "0": "float",
@@ -1200,7 +1168,10 @@
    "CAP_RTC_RV3032",
    "CAP_I2C",
    "CAP_LED_WS2812",
-   "CAP_LINK"
+   "CAP_LINK",
+   "CAP_LINK_RUN",
+   "CAP_IO_PCF8574",
+   "CAP_RF_RM2"
   ],
   "pico_socket": false,
   "module_memory": false,
@@ -1226,10 +1197,11 @@
    "link_b_data": 30,
    "link_fs": 40,
    "link_db_out": 41,
-   "link_db_in": 42
+   "link_db_in": 42,
+   "xp_slave_run": 0,
+   "xp_sd_cd": 1,
+   "xp_usb_hub": 3
   },
-  "video_default": "auto",
-  "i2s_lr_swapped": false,
   "signature_name": "sig_next_b",
   "signature": {
    "0": "high",
@@ -1261,6 +1233,329 @@
    "the WS2812's DIN, no pull",
    "J10's RX, no pull",
    "PSRAM CE, 2K2"
+  ]
+ },
+ {
+  "order": 17,
+  "id": "FRANK_BOARD_FRANK_PGA_B",
+  "name": "FRANK PGA rev B",
+  "slug": "pga_b",
+  "mcu": "rp2350b",
+  "role": "single",
+  "target": "PB",
+  "target_differences": {
+   "psram_cs": "the PGA2350 module carries the PSRAM (module_memory) on GP47"
+  },
+  "caps": [
+   "CAP_SD",
+   "CAP_VIDEO_HDMI",
+   "CAP_VIDEO_VGA",
+   "CAP_VIDEO_COMPOSITE",
+   "CAP_AUDIO_I2S",
+   "CAP_USB_DEVICE",
+   "CAP_USB_HOST",
+   "CAP_USB_HUB",
+   "CAP_USB_MUX",
+   "CAP_PS2",
+   "CAP_TAPE_IN",
+   "CAP_I2C",
+   "CAP_RTC_DS3231",
+   "CAP_ESP01",
+   "CAP_LED_PLAIN"
+  ],
+  "pico_socket": false,
+  "module_memory": true,
+  "pins": {
+   "uart_tx": 0,
+   "uart_rx": 1,
+   "ps2_kb_clk": 2,
+   "ps2_kb_dat": 3,
+   "ps2_ms_clk": 0,
+   "ps2_ms_dat": 1,
+   "sd_dat0": 4,
+   "sd_cs": 5,
+   "sd_clk": 6,
+   "sd_cmd": 7,
+   "i2s_data": 9,
+   "i2s_clk_base": 10,
+   "video_base": 12,
+   "led_plain": 25,
+   "esp_uart_tx": 38,
+   "esp_uart_rx": 39,
+   "esp_reset": 36,
+   "esp_gpio0": 24,
+   "esp_gpio2": 23,
+   "i2c_sda": 28,
+   "i2c_scl": 29,
+   "tape_in": 22,
+   "cvbs": 30
+  },
+  "signature_name": "sig_frank_pga_b",
+  "signature": {
+   "0": "high",
+   "1": "high",
+   "2": "high",
+   "3": "high",
+   "23": "high",
+   "24": "high",
+   "39": "high",
+   "42": "high",
+   "43": "high",
+   "40": "float",
+   "47": "high"
+  },
+  "flash_bytes": 0,
+  "psram_bytes": 0,
+  "manual_note": "ESP-01 and RS232 share GP38/39: leave J7 unplugged for the ESP row. JP2 lets the RP reset the ESP. JP1 drops the mouse pull-ups when J10 is the UART. The USB mux is a switch.",
+  "inline_notes": [
+   "murmulator hardware/frank_pga rev 2.00, \"single PGA2350, M2 pinout\".\nThe first FRANK PGA's pins with a DS3231 on GP28/29, an RS232 port and\nthe card wired twice: SPI on GP4-7, which is what this tests, and\n4-bit SDIO on GP40/41/43-46 in parallel. Composite is one pin, GP30\n(FRANK_VIDEO_OUT=cvbs), not the 8-pin DAC of rev A.",
+   "The ESP-01 and the RS232 share UART1 on GP38/39. The MAX232's receive\noutputs reach the ESP lines only through Schottkys and sit high with\nnothing on J7, so the ESP row works with the port idle."
+  ],
+  "signature_notes": "From the schematic, confirmed on the bench (11/11): the PS/2 lines and\nmouse pull-ups, the ESP-01S strapping pins, the MAX232 side's 4.7K\npull-ups on GP39 and GP42, the SDIO copy's 10K on DAT0 (GP43) and none\non its clock (GP40), and the module's PSRAM select."
+ },
+ {
+  "order": 18,
+  "id": "FRANK_BOARD_FRUIT_JAM",
+  "name": "Adafruit Fruit Jam",
+  "slug": "fruitjam",
+  "mcu": "rp2350b",
+  "role": "single",
+  "target": "AF",
+  "caps": [
+   "CAP_VIDEO_HDMI",
+   "CAP_SD",
+   "CAP_SD_4BIT",
+   "CAP_AUDIO_I2S",
+   "CAP_I2C",
+   "CAP_AUDIO_CODEC_I2C",
+   "CAP_LED_PLAIN",
+   "CAP_LED_WS2812",
+   "CAP_USB_DEVICE",
+   "CAP_PIO_USB",
+   "CAP_PSRAM_QMI"
+  ],
+  "pico_socket": false,
+  "module_memory": false,
+  "pins": {
+   "i2c_scl": 21,
+   "i2c_sda": 20,
+   "i2s_clk_base": 26,
+   "i2s_data": 24,
+   "i2s_mclk": 25,
+   "led_plain": 29,
+   "led_ws2812": 32,
+   "pio_usb_dp": 1,
+   "psram_cs": 47,
+   "sd_clk": 34,
+   "sd_cmd": 35,
+   "sd_cs": 39,
+   "sd_dat0": 36,
+   "sd_dat1": 37,
+   "sd_dat2": 38,
+   "uart_rx": 9,
+   "uart_tx": 8,
+   "video_base": 12
+  },
+  "flash_bytes": 16777216,
+  "psram_bytes": 8388608,
+  "manual_note": null
+ },
+ {
+  "order": 19,
+  "id": "FRANK_BOARD_PICO_DV",
+  "name": "Pimoroni Pico DV Demo Base",
+  "slug": "picodv",
+  "mcu": "rp2350b",
+  "role": "single",
+  "target": "DV",
+  "caps": [
+   "CAP_VIDEO_HDMI",
+   "CAP_VIDEO_VGA",
+   "CAP_SD",
+   "CAP_AUDIO_I2S",
+   "CAP_AUDIO_MUX",
+   "CAP_PS2",
+   "CAP_LED_PLAIN",
+   "CAP_USB_DEVICE",
+   "CAP_USB_HOST",
+   "CAP_PSRAM_QMI"
+  ],
+  "pico_socket": false,
+  "module_memory": false,
+  "pins": {
+   "i2s_clk_base": 27,
+   "i2s_data": 26,
+   "led_plain": 25,
+   "ps2_kb_clk": 14,
+   "ps2_kb_dat": 15,
+   "psram_cs": 47,
+   "pwm_l": 27,
+   "pwm_r": 26,
+   "sd_clk": 5,
+   "sd_cmd": 18,
+   "sd_cs": 22,
+   "sd_dat0": 19,
+   "uart_rx": 21,
+   "uart_tx": 20,
+   "video_base": 6
+  },
+  "flash_bytes": 16777216,
+  "psram_bytes": 8388608,
+  "manual_note": null
+ },
+ {
+  "order": 20,
+  "id": "FRANK_BOARD_TAILWIND",
+  "name": "UKTailwind Pico Computer 3",
+  "slug": "tailwind",
+  "mcu": "rp2350b",
+  "role": "single",
+  "target": "TW",
+  "caps": [
+   "CAP_VIDEO_HDMI",
+   "CAP_SD",
+   "CAP_AUDIO_I2S",
+   "CAP_I2C",
+   "CAP_RTC_DS3231",
+   "CAP_PS2",
+   "CAP_GAMEPAD_NES",
+   "CAP_LED_PLAIN",
+   "CAP_USB_DEVICE",
+   "CAP_USB_HOST",
+   "CAP_USB_HUB",
+   "CAP_PSRAM_QMI"
+  ],
+  "pico_socket": false,
+  "module_memory": false,
+  "pins": {
+   "i2c_scl": 21,
+   "i2c_sda": 20,
+   "i2s_clk_base": 10,
+   "i2s_data": 22,
+   "led_plain": 25,
+   "pad_clk": 4,
+   "pad_d1": 6,
+   "pad_latch": 7,
+   "ps2_kb_clk": 2,
+   "ps2_kb_dat": 3,
+   "ps2_ms_clk": 0,
+   "ps2_ms_dat": 1,
+   "psram_cs": 47,
+   "sd_clk": 30,
+   "sd_cmd": 31,
+   "sd_cs": 33,
+   "sd_dat0": 28,
+   "uart_rx": 9,
+   "uart_tx": 8,
+   "video_base": 12
+  },
+  "flash_bytes": 16777216,
+  "psram_bytes": 8388608,
+  "manual_note": null
+ },
+ {
+  "order": 21,
+  "id": "FRANK_BOARD_M1",
+  "name": "Murmulator 1 (Pico 2)",
+  "slug": "m1",
+  "mcu": "rp2350a",
+  "role": "single",
+  "target": "M1",
+  "target_differences": {
+   "psram_cs": "a Pico-socket board: the PSRAM is the module's and found at run time (47 or 19)"
+  },
+  "caps": [
+   "CAP_VIDEO_HDMI",
+   "CAP_VIDEO_VGA",
+   "CAP_VIDEO_COMPOSITE",
+   "CAP_SD",
+   "CAP_AUDIO_I2S",
+   "CAP_AUDIO_MUX",
+   "CAP_PS2",
+   "CAP_GAMEPAD_NES",
+   "CAP_LED_PLAIN",
+   "CAP_USB_DEVICE",
+   "CAP_USB_HOST"
+  ],
+  "pico_socket": true,
+  "module_memory": true,
+  "pins": {
+   "i2s_clk_base": 27,
+   "i2s_data": 26,
+   "led_plain": 25,
+   "pad_clk": 14,
+   "pad_d1": 16,
+   "pad_latch": 15,
+   "ps2_kb_clk": 0,
+   "ps2_kb_dat": 1,
+   "ps2_ms_clk": 14,
+   "ps2_ms_dat": 15,
+   "pwm_l": 27,
+   "pwm_r": 26,
+   "sd_clk": 2,
+   "sd_cmd": 3,
+   "sd_cs": 5,
+   "sd_dat0": 4,
+   "uart_rx": 1,
+   "uart_tx": 0,
+   "video_base": 6
+  },
+  "flash_bytes": 0,
+  "psram_bytes": 0,
+  "manual_note": null
+ },
+ {
+  "order": 22,
+  "id": "FRANK_BOARD_OLIMEX_PICO_PC",
+  "name": "Olimex PICO-OP (Pico 2)",
+  "slug": "picopc",
+  "mcu": "rp2350a",
+  "role": "single",
+  "target": "OP",
+  "target_differences": {
+   "psram_cs": "a Pico-socket board: the PSRAM is the module's or the pads', found at run time (47, 8, 0)"
+  },
+  "caps": [
+   "CAP_VIDEO_HDMI",
+   "CAP_VIDEO_VGA",
+   "CAP_SD",
+   "CAP_AUDIO_PWM",
+   "CAP_PS2",
+   "CAP_GAMEPAD_NES",
+   "CAP_LED_PLAIN",
+   "CAP_USB_DEVICE",
+   "CAP_USB_HOST"
+  ],
+  "pico_socket": true,
+  "module_memory": true,
+  "pins": {
+   "led_plain": 25,
+   "pad_clk": 5,
+   "pad_d1": 20,
+   "pad_d2": 21,
+   "pad_latch": 9,
+   "ps2_kb_clk": 0,
+   "ps2_kb_dat": 1,
+   "ps2_ms_clk": 2,
+   "ps2_ms_dat": 3,
+   "pwm_l": 28,
+   "pwm_r": 27,
+   "sd_clk": 6,
+   "sd_cmd": 7,
+   "sd_cs": 22,
+   "sd_dat0": 4,
+   "uart_rx": 1,
+   "uart_tx": 0,
+   "video_base": 12
+  },
+  "flash_bytes": 0,
+  "psram_bytes": 0,
+  "manual_note": null,
+  "hdmi_pairs": [
+   "CK-",
+   "D0-",
+   "D2-",
+   "D1-"
   ]
  }
 ]

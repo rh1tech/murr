@@ -1,0 +1,48 @@
+# Murmulator 1 (Pico 2): frank-test's descriptor, drafted from boards/m1.yaml (a frank-sdk
+# board, not FRANK's): no signature - its image declares the board.
+order: 21
+id: FRANK_BOARD_M1
+name: Murmulator 1 (Pico 2)
+slug: m1
+mcu: rp2350a
+role: single
+target: M1
+target_differences:
+  psram_cs: "a Pico-socket board: the PSRAM is the module's and found at run time (47 or 19)"
+caps:
+- CAP_VIDEO_HDMI
+- CAP_VIDEO_VGA
+- CAP_VIDEO_COMPOSITE
+- CAP_SD
+- CAP_AUDIO_I2S
+- CAP_AUDIO_MUX
+- CAP_PS2
+- CAP_GAMEPAD_NES
+- CAP_LED_PLAIN
+- CAP_USB_DEVICE
+- CAP_USB_HOST
+pico_socket: true
+module_memory: true
+pins:
+  i2s_clk_base: 27
+  i2s_data: 26
+  led_plain: 25
+  pad_clk: 14
+  pad_d1: 16
+  pad_latch: 15
+  ps2_kb_clk: 0
+  ps2_kb_dat: 1
+  ps2_ms_clk: 14
+  ps2_ms_dat: 15
+  pwm_l: 27
+  pwm_r: 26
+  sd_clk: 2
+  sd_cmd: 3
+  sd_cs: 5
+  sd_dat0: 4
+  uart_rx: 1
+  uart_tx: 0
+  video_base: 6
+flash_bytes: 0
+psram_bytes: 0
+manual_note: null

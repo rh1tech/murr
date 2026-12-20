@@ -6,7 +6,7 @@ name: miniFRANK
 slug: mini
 mcu: rp2350a
 role: single
-target: M2
+target: MN
 target_differences:
     pwm_l: frank-test sets pwm_* only on boards with no I2S at all; here PWM reaches the same
       I2S pins through the audio mux, which is what boards/m2.yaml audio.pwm records
@@ -59,8 +59,6 @@ pins:
   dip: 22
   i2c_sda: 28
   i2c_scl: 29
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_minifrank
 signature:
   2: high

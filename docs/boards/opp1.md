@@ -1,9 +1,9 @@
-# Olimex PICO-PC (Pico) — target `PCP1`
+# Olimex PICO-OP (Pico) — target `OPP1`
 
-Generated from [`boards/pcp1.yaml`](../../boards/pcp1.yaml) by `tools/gen_boards.py`. Do not edit.
+Generated from [`boards/opp1.yaml`](../../boards/opp1.yaml) by `tools/gen_boards.py`. Do not edit.
 
 - **MCU:** RP2040, role single
-- **Covers:** Olimex RP2040-PICO-PC, PCp1
+- **Covers:** Olimex RP2040-PICO-OP, OPp1
 - **Flash:** 2M
 - **PSRAM:** none
 - **Clocks:** CPU 252 MHz at 1.3 V, flash ≤ 66 MHz
@@ -39,4 +39,4 @@ Generated from [`boards/pcp1.yaml`](../../boards/pcp1.yaml) by `tools/gen_boards
 
 Shared (a build uses one of each group): console.uart vs ps2.kbd; video.hdmi vs video.vga
 
-Sources: pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8); pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28); boards/pc.yaml (shared carrier pinout and HDMI lane order)
+Sources: pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8); pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28); boards/op.yaml (shared carrier pinout and HDMI lane order)

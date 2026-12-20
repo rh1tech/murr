@@ -23,10 +23,10 @@ its source build under the UAT build directory, per SDK version.
 |---|---|---|
 | M1P1 | GP27 left, GP26 right | GP26/27/28 |
 | M2P1 | GP11 left, GP10 right | GP9/10/11 |
-| PCP1 | GP28 left, GP27 right | — |
+| OPP1 | GP28 left, GP27 right | — |
 | Z0P1 | GP11 left, GP10 right | GP10/11/12 |
 
-UF2 suffixes: `-audio-pwm.uf2` and `-audio-i2s.uf2` (PCP1: `PCp1-audio-pwm.uf2` only).
+UF2 suffixes: `-audio-pwm.uf2` and `-audio-i2s.uf2` (OPP1: `OPp1-audio-pwm.uf2` only).
 Connect the matching audio hardware before booting; the I2S and PWM pins
 are shared on M1P1, M2P1 and Z0P1. Z0P1 requires an external module or
 appropriate PWM filter/amplifier; do not connect a speaker directly to GPIO.
@@ -52,4 +52,4 @@ TESTED, not a failure of the driver.
 
 Known deferred video work: M1P1 PAL/NTSC at 396 MHz has visible line stability
 and saturation issues despite zero FIFO stalls. Composite optimization is
-not part of this audio checkpoint. M2P1 composite and PCP1 VGA remain untested.
+not part of this audio checkpoint. M2P1 composite and OPP1 VGA remain untested.

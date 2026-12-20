@@ -38,7 +38,7 @@ typedef enum {
     FRANK_BOARD_MICROFRANK,       /* RP2350A, HDMI only                 */
     FRANK_BOARD_MINIFRANK,        /* RP2350A, HDMI + VGA                */
     FRANK_BOARD_ZEROFRANK,        /* RP2350A, HDMI + PIO-USB            */
-    FRANK_BOARD_OLDSKOOLFRANK,    /* PGA2350, TDA1545A, DB9             */
+    FRANK_BOARD_OLDSKOOL,         /* PGA2350, TDA1387/1545A, NES on DB9 */
     /* Core 2 and Core 2U are one entry.
      *
      * They shared a pin map exactly, and the only electrical difference
@@ -71,6 +71,16 @@ typedef enum {
     FRANK_BOARD_NANO,             /* RP2350A, HDMI, SD, PIO-USB host    */
     /* Last for the same reason. FRANK_BOARD_NEXT above is rev A. */
     FRANK_BOARD_NEXT_B,           /* FRANK Next rev B: RV-3032, PCF8574 */
+    /* Last for the same reason. FRANK_BOARD_FRANK_PGA is rev A. */
+    FRANK_BOARD_FRANK_PGA_B,       /* FRANK PGA rev B: DS3231, RS232, CVBS*/
+    /* frank-sdk boards that are not FRANK's, given descriptors so that
+     * frank-test has an image for every board the SDK builds for. Last
+     * for the same reason as the rest. */
+    FRANK_BOARD_FRUIT_JAM,        /* Adafruit Fruit Jam                 */
+    FRANK_BOARD_PICO_DV,          /* Pimoroni Pico DV Demo Base, Plus 2 */
+    FRANK_BOARD_TAILWIND,         /* UKTailwind Pico Computer 3         */
+    FRANK_BOARD_M1,               /* Murmulator 1 pinout, Pico 2        */
+    FRANK_BOARD_OLIMEX_PICO_PC,   /* Olimex PICO-PC, Pico 2             */
 
     FRANK_BOARD_COUNT
 } frank_board_id_t;
@@ -111,7 +121,8 @@ typedef uint64_t frank_caps_t;
 #define CAP_SD                   (1ull <<  2)  /* microSD on SPI               */
 #define CAP_SD_4BIT              (1ull <<  3)  /* SDIO 4-bit wiring (next)     */
 
-/* Video — see video_detect.h. All three drive the same eight GPIOs. */
+/* Video. All three drive the same eight GPIOs; which one an image opens
+ * is chosen when it is built - see video_select.h. */
 #define CAP_VIDEO_HDMI           (1ull <<  4)
 #define CAP_VIDEO_VGA            (1ull <<  5)
 #define CAP_VIDEO_COMPOSITE      (1ull <<  6)
@@ -235,6 +246,24 @@ typedef uint64_t frank_caps_t;
  * ID registers 0xFD/0xFE read 0x83 0x11. MCLK at 256 fs from GPOUT on
  * i2s_mclk; OUTP/OUTN drive the jack's two sides and the amplifier. */
 #define CAP_AUDIO_ES8311         (1ull << 37)
+
+/* The I2S DAC may be a TDA1545A rather than the fleet's TDA1387, on the
+ * same three pins - FRANK Oldskool fits one or the other, chosen by JP6,
+ * and the firmware cannot read the jumper. The two parts call the halves
+ * of the frame the other way round (the TDA1387 is I2S; the TDA1545A
+ * takes word select low as the right channel), so a board with this bit
+ * gets two I2S sources in frank-test: "TDA (I2S)" for the TDA1387 and
+ * "TDA1545A (I2S)", with the channels exchanged where the frame is
+ * composed, for the other part. */
+#define CAP_AUDIO_TDA1545A       (1ull << 38)
+
+/* FRANK Next rev B's PCF8574 at 0x20: the slave's RUN, the SD card
+ * detect and the USB mux. A part that answers is detection evidence. */
+#define CAP_IO_PCF8574           (1ull << 39)
+
+/* A Raspberry Pi RM2 (CYW43439) on the slave, which only the slave can
+ * reach. The master asks over the link - LINK_OP_RF. */
+#define CAP_RF_RM2               (1ull << 40)
 
 /* Any video output at all — convenience mask, not a bit of its own. */
 #define CAP_VIDEO_ANY  (CAP_VIDEO_HDMI | CAP_VIDEO_VGA | CAP_VIDEO_COMPOSITE)

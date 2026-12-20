@@ -222,6 +222,227 @@
    }
   }
  },
+ "C2": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "FRANK Core 2",
+   "FRANK Core 2U"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart"
+   ],
+   "1": [
+    "console.uart"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi"
+   ],
+   "13": [
+    "video.hdmi"
+   ],
+   "14": [
+    "video.hdmi"
+   ],
+   "15": [
+    "video.hdmi"
+   ],
+   "16": [
+    "video.hdmi"
+   ],
+   "17": [
+    "video.hdmi"
+   ],
+   "18": [
+    "video.hdmi"
+   ],
+   "19": [
+    "video.hdmi"
+   ],
+   "20": [
+    "link"
+   ],
+   "21": [
+    "link"
+   ],
+   "22": [
+    "link"
+   ],
+   "23": [
+    "link"
+   ],
+   "24": [
+    "link"
+   ],
+   "25": [
+    "link"
+   ],
+   "26": [
+    "link"
+   ],
+   "27": [
+    "link"
+   ],
+   "28": [
+    "link"
+   ],
+   "29": [
+    "link"
+   ],
+   "30": [
+    "link"
+   ],
+   "31": [
+    "link"
+   ],
+   "32": [
+    "link"
+   ],
+   "33": [
+    "link"
+   ],
+   "34": [
+    "link"
+   ],
+   "35": [
+    "link"
+   ],
+   "36": [
+    "link"
+   ],
+   "37": [
+    "link"
+   ],
+   "38": [
+    "link"
+   ],
+   "39": [
+    "link"
+   ],
+   "4": [
+    "sd"
+   ],
+   "40": [
+    "link"
+   ],
+   "41": [
+    "link"
+   ],
+   "42": [
+    "link"
+   ],
+   "45": [
+    "tape_in"
+   ],
+   "46": [
+    "led"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "id": "C2",
+  "led": {
+   "ws2812": 46
+  },
+  "link": {
+   "a_data": 20,
+   "b_data": 30,
+   "db_in": 42,
+   "db_out": 41,
+   "fs": 40,
+   "side": "master"
+  },
+  "mcu": "rp2350b",
+  "name": "FRANK Core 2 / Core 2U (master)",
+  "pair": "SL",
+  "pio": {
+   "i2s": 1,
+   "link": 2,
+   "sd": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 16
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "master",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_CORE2 (netlist), boards/fleet/core2.yaml"
+  ],
+  "tape_in": 45,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   }
+  }
+ },
  "DV": {
   "audio": {
    "i2s": {
@@ -1692,6 +1913,604 @@
    }
   }
  },
+ "MC": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "microFRANK"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart"
+   ],
+   "1": [
+    "console.uart"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi"
+   ],
+   "13": [
+    "video.hdmi"
+   ],
+   "14": [
+    "video.hdmi"
+   ],
+   "15": [
+    "video.hdmi"
+   ],
+   "16": [
+    "video.hdmi"
+   ],
+   "17": [
+    "video.hdmi"
+   ],
+   "18": [
+    "video.hdmi"
+   ],
+   "19": [
+    "video.hdmi"
+   ],
+   "25": [
+    "led"
+   ],
+   "4": [
+    "sd"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "8": [
+    "psram"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "id": "MC",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350a",
+  "name": "microFRANK",
+  "pio": {
+   "i2s": 2,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "1": 0,
+   "2": 0
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 8,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_MICROFRANK (netlist), boards/fleet/micro.yaml"
+  ],
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   }
+  }
+ },
+ "MF": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 126,
+   "flash_rxdelay": 5,
+   "psram_mhz": 168,
+   "psram_rxdelay": 6,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "MegaFRANK"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "22": [
+    "tape_in"
+   ],
+   "25": [
+    "led"
+   ],
+   "26": [
+    "nespad"
+   ],
+   "27": [
+    "nespad"
+   ],
+   "28": [
+    "i2c"
+   ],
+   "29": [
+    "i2c"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "30": [
+    "gpio.onewire"
+   ],
+   "31": [
+    "gpio.psram2_cs"
+   ],
+   "32": [
+    "gpio.psram2_sclk"
+   ],
+   "33": [
+    "gpio.psram2_mosi"
+   ],
+   "34": [
+    "gpio.psram2_miso"
+   ],
+   "38": [
+    "gpio.esp_tx"
+   ],
+   "39": [
+    "gpio.esp_rx"
+   ],
+   "4": [
+    "sd"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "i2c": {
+   "devices": {
+    "DS3231": 104
+   },
+   "inst": 0,
+   "scl": 29,
+   "sda": 28
+  },
+  "id": "MF",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350b",
+  "name": "MegaFRANK",
+  "nespad": {
+   "clk": 20,
+   "data": 26,
+   "data2": 27,
+   "latch": 21
+  },
+  "pio": {
+   "i2s": 2,
+   "nespad": 2,
+   "ps2": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ]
+  ],
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_MEGAFRANK (netlist), boards/fleet/mega.yaml"
+  ],
+  "tape_in": 22,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "composite": {
+    "base": 12
+   },
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
+ "MN": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "miniFRANK"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad",
+    "gpio.esp_tx"
+   ],
+   "21": [
+    "nespad",
+    "gpio.esp_rx"
+   ],
+   "22": [
+    "tape_in"
+   ],
+   "25": [
+    "led"
+   ],
+   "26": [
+    "nespad"
+   ],
+   "27": [
+    "nespad"
+   ],
+   "28": [
+    "i2c"
+   ],
+   "29": [
+    "i2c"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "4": [
+    "sd"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "8": [
+    "psram"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "i2c": {
+   "devices": {
+    "RV3032": 81
+   },
+   "inst": 0,
+   "scl": 29,
+   "sda": 28
+  },
+  "id": "MN",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350a",
+  "name": "miniFRANK",
+  "nespad": {
+   "clk": 20,
+   "data": 26,
+   "data2": 27,
+   "latch": 21
+  },
+  "pio": {
+   "i2s": 2,
+   "nespad": 2,
+   "ps2": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 8,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "video.hdmi",
+    "video.vga"
+   ],
+   [
+    "nespad",
+    "gpio.esp_tx",
+    "gpio.esp_rx"
+   ]
+  ],
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_MINIFRANK (netlist), boards/fleet/mini.yaml"
+  ],
+  "tape_in": 22,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
  "NA": {
   "audio": {
    "i2s": {
@@ -2396,7 +3215,7 @@
    }
   }
  },
- "PC": {
+ "OP": {
   "audio": {
    "pwm": {
     "left": 28,
@@ -2418,7 +3237,7 @@
    }
   },
   "covers": [
-   "Olimex PICO-PC"
+   "Olimex PICO-OP"
   ],
   "flash": {
    "bytes": "4M"
@@ -2507,12 +3326,12 @@
     "nespad"
    ]
   },
-  "id": "PC",
+  "id": "OP",
   "led": {
    "plain": 25
   },
   "mcu": "rp2350a",
-  "name": "Olimex PICO-PC (Pico 2)",
+  "name": "Olimex PICO-OP (Pico 2)",
   "nespad": {
    "clk": 5,
    "data": 20,
@@ -2589,7 +3408,7 @@
    }
   }
  },
- "PCP1": {
+ "OPP1": {
   "audio": {
    "pwm": {
     "left": 28,
@@ -2610,8 +3429,8 @@
    }
   },
   "covers": [
-   "Olimex RP2040-PICO-PC",
-   "PCp1"
+   "Olimex RP2040-PICO-OP",
+   "OPp1"
   ],
   "flash": {
    "bytes": "2M"
@@ -2697,12 +3516,12 @@
     "nespad"
    ]
   },
-  "id": "PCP1",
+  "id": "OPP1",
   "led": {
    "plain": 25
   },
   "mcu": "rp2040",
-  "name": "Olimex PICO-PC (Pico)",
+  "name": "Olimex PICO-OP (Pico)",
   "nespad": {
    "clk": 8,
    "data": 20,
@@ -2746,7 +3565,7 @@
   "sources": [
    "pico-nes boards/olimex-pico-pc.h (historical NES clock on GPIO8)",
    "pico-gameboy boards/olimex-pico-pc.h (PWM jack GPIO27/28)",
-   "boards/pc.yaml (shared carrier pinout and HDMI lane order)"
+   "boards/op.yaml (shared carrier pinout and HDMI lane order)"
   ],
   "usb": {
    "native": "host"
@@ -2771,7 +3590,447 @@
    }
   }
  },
- "PG": {
+ "OS": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 126,
+   "flash_rxdelay": 5,
+   "psram_mhz": 168,
+   "psram_rxdelay": 6,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "FRANK Oldskool rev 2.00"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "22": [
+    "tape_in"
+   ],
+   "23": [
+    "gpio.esp_gpio2"
+   ],
+   "24": [
+    "gpio.esp_gpio0"
+   ],
+   "25": [
+    "led"
+   ],
+   "26": [
+    "nespad"
+   ],
+   "27": [
+    "nespad"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "38": [
+    "gpio.esp_tx"
+   ],
+   "39": [
+    "gpio.esp_rx"
+   ],
+   "4": [
+    "sd"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "id": "OS",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350b",
+  "name": "FRANK Oldskool",
+  "nespad": {
+   "clk": 20,
+   "data": 26,
+   "data2": 27,
+   "latch": 21
+  },
+  "pio": {
+   "i2s": 2,
+   "nespad": 2,
+   "ps2": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "video.hdmi",
+    "video.vga"
+   ]
+  ],
+  "sources": [
+   "frank-lab frank_oldskool (KiCad netlist, rev 2.00), boards/fleet/oldskool.yaml"
+  ],
+  "tape_in": 22,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
+ "PA": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 126,
+   "flash_rxdelay": 5,
+   "psram_mhz": 168,
+   "psram_rxdelay": 6,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "FRANK PGA rev A"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "20": [
+    "nespad"
+   ],
+   "21": [
+    "nespad"
+   ],
+   "22": [
+    "tape_in"
+   ],
+   "25": [
+    "led"
+   ],
+   "26": [
+    "nespad"
+   ],
+   "27": [
+    "nespad"
+   ],
+   "28": [
+    "i2c"
+   ],
+   "29": [
+    "i2c"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "38": [
+    "gpio.esp_tx"
+   ],
+   "39": [
+    "gpio.esp_rx"
+   ],
+   "4": [
+    "sd"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "i2c": {
+   "devices": {
+    "DS3231": 104
+   },
+   "inst": 0,
+   "scl": 29,
+   "sda": 28
+  },
+  "id": "PA",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350b",
+  "name": "FRANK PGA rev A (single PGA2350, M2 pinout)",
+  "nespad": {
+   "clk": 20,
+   "data": 26,
+   "data2": 27,
+   "latch": 21
+  },
+  "pio": {
+   "i2s": 2,
+   "nespad": 2,
+   "ps2": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "video.hdmi",
+    "video.vga",
+    "video.composite"
+   ]
+  ],
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_FRANK_PGA (netlist), boards/fleet/pga.yaml"
+  ],
+  "tape_in": 22,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "composite": {
+    "base": 12
+   },
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
+ "PB": {
   "audio": {
    "i2s": {
     "bclk": 10,
@@ -2934,12 +4193,12 @@
    "scl": 29,
    "sda": 28
   },
-  "id": "PG",
+  "id": "PB",
   "led": {
    "plain": 25
   },
   "mcu": "rp2350b",
-  "name": "FRANK PGA rev 2 (single PGA2350, M2 pinout)",
+  "name": "FRANK PGA rev B (single PGA2350, M2 pinout)",
   "pio": {
    "i2s": 2,
    "ps2": 0,
@@ -2983,7 +4242,7 @@
   ],
   "sources": [
    "murmulator hardware/frank_pga docs/2/00/schematics.pdf (rev 2.00)",
-   "frank-test core/board_table.c FRANK_BOARD_FRANK_PGA2 (measured on the bench)"
+   "frank-test core/board_table.c FRANK_BOARD_FRANK_PGA_B (measured on the bench)"
   ],
   "tape_in": 22,
   "usb": {
@@ -3500,7 +4759,32 @@
   "flash": {
    "bytes": "16M"
   },
-  "gpio": {},
+  "gpio": {
+   "30": [
+    "video.vga"
+   ],
+   "31": [
+    "video.vga"
+   ],
+   "32": [
+    "video.vga"
+   ],
+   "33": [
+    "video.vga"
+   ],
+   "34": [
+    "video.vga"
+   ],
+   "35": [
+    "video.vga"
+   ],
+   "36": [
+    "video.vga"
+   ],
+   "37": [
+    "video.vga"
+   ]
+  },
   "id": "XT",
   "mcu": "rp2350b",
   "name": "xt8086 (board found at run time, no console)",
@@ -3509,7 +4793,12 @@
   "runtime": true,
   "sources": [
    "frank-test boards/frank_xt8086.h, boards/fleet/xt8086.yaml"
-  ]
+  ],
+  "video": {
+   "vga": {
+    "base": 30
+   }
+  }
  },
  "Z0": {
   "audio": {
@@ -3934,6 +5223,386 @@
     "data": 22,
     "invert_pairs": false,
     "rgb_not_bgr": false
+   }
+  }
+ },
+ "ZF": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "zeroFRANK"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart"
+   ],
+   "1": [
+    "console.uart"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi"
+   ],
+   "13": [
+    "video.hdmi"
+   ],
+   "14": [
+    "video.hdmi"
+   ],
+   "15": [
+    "video.hdmi"
+   ],
+   "16": [
+    "video.hdmi"
+   ],
+   "17": [
+    "video.hdmi"
+   ],
+   "18": [
+    "video.hdmi"
+   ],
+   "19": [
+    "video.hdmi"
+   ],
+   "20": [
+    "usb.pio_usb"
+   ],
+   "21": [
+    "usb.pio_usb"
+   ],
+   "25": [
+    "led"
+   ],
+   "4": [
+    "sd"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "8": [
+    "psram"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "id": "ZF",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350a",
+  "name": "zeroFRANK",
+  "pio": {
+   "i2s": 2,
+   "pio_usb": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 8,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_ZEROFRANK (netlist), boards/fleet/zero.yaml"
+  ],
+  "usb": {
+   "native": "device",
+   "pio_usb_dp": 20
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   }
+  }
+ },
+ "ZX": {
+  "audio": {
+   "i2s": {
+    "bclk": 9,
+    "dac": "TLV320DAC3100",
+    "data": 11,
+    "lrck": 10,
+    "mclk": 8
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 66,
+   "psram_mhz": 133,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 45,
+    "tx": 46
+   }
+  },
+  "covers": [
+   "FRANK ZX"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JVPIQ"
+  },
+  "gpio": {
+   "0": [
+    "sd",
+    "sd_spi_fallback"
+   ],
+   "1": [
+    "sd",
+    "sd_spi_fallback"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi"
+   ],
+   "13": [
+    "video.hdmi"
+   ],
+   "14": [
+    "video.hdmi"
+   ],
+   "15": [
+    "video.hdmi"
+   ],
+   "16": [
+    "video.hdmi"
+   ],
+   "17": [
+    "video.hdmi"
+   ],
+   "18": [
+    "video.hdmi"
+   ],
+   "19": [
+    "video.hdmi"
+   ],
+   "2": [
+    "i2c"
+   ],
+   "20": [
+    "gpio.kbd_col0"
+   ],
+   "21": [
+    "gpio.kbd_col1"
+   ],
+   "22": [
+    "gpio.kbd_col2"
+   ],
+   "23": [
+    "gpio.kbd_col3"
+   ],
+   "24": [
+    "gpio.kbd_col4"
+   ],
+   "25": [
+    "gpio.kbd_col5"
+   ],
+   "26": [
+    "gpio.kbd_col6"
+   ],
+   "27": [
+    "gpio.kbd_col7"
+   ],
+   "28": [
+    "gpio.kbd_col8"
+   ],
+   "29": [
+    "gpio.kbd_col9"
+   ],
+   "3": [
+    "i2c"
+   ],
+   "30": [
+    "gpio.kbd_row0"
+   ],
+   "31": [
+    "gpio.kbd_row1"
+   ],
+   "32": [
+    "gpio.kbd_row2"
+   ],
+   "33": [
+    "gpio.kbd_row3"
+   ],
+   "34": [
+    "led"
+   ],
+   "35": [
+    "led"
+   ],
+   "36": [
+    "gpio.esp_tx"
+   ],
+   "37": [
+    "gpio.esp_rx"
+   ],
+   "38": [
+    "gpio.esp_rst"
+   ],
+   "39": [
+    "gpio.esp_gpio0"
+   ],
+   "4": [
+    "sd",
+    "sd_spi_fallback"
+   ],
+   "44": [
+    "tape_in"
+   ],
+   "45": [
+    "console.uart"
+   ],
+   "46": [
+    "console.uart"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd",
+    "sd_spi_fallback"
+   ],
+   "8": [
+    "audio.i2s"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "i2c": {
+   "devices": {
+    "TLV320DAC3100": 24
+   },
+   "inst": 1,
+   "scl": 3,
+   "sda": 2
+  },
+  "id": "ZX",
+  "led": {
+   "plain": 34,
+   "ws2812": 35
+  },
+  "mcu": "rp2350b",
+  "name": "FRANK ZX",
+  "pio": {
+   "i2s": 1,
+   "sd": 0,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 1,
+   "cmd": 0,
+   "dat0": 4,
+   "mode": "sdio"
+  },
+  "sd_spi_fallback": {
+   "clk": 1,
+   "cmd": 0,
+   "dat0": 4,
+   "dat3": 7
+  },
+  "shared": [
+   [
+    "sd",
+    "sd_spi_fallback"
+   ]
+  ],
+  "sources": [
+   "frank-test core/board_table.c FRANK_BOARD_ZX (netlist), boards/fleet/zx.yaml"
+  ],
+  "tape_in": 44,
+  "usb": {
+   "hub": true,
+   "native": "host"
+  },
+  "video": {
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
    }
   }
  }

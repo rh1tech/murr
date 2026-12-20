@@ -1,0 +1,45 @@
+# miniFRANK — its own RP2350A with PSRAM on GP8, HDMI and VGA on GP12-19,
+# PS/2, NES pads (their clock and latch shared with the ESP-01's UART), an
+# RV-3032 RTC.
+id: MN
+name: miniFRANK
+covers: [miniFRANK]
+mcu: rp2350a
+role: single
+sources:
+  - frank-test core/board_table.c FRANK_BOARD_MINIFRANK (netlist), boards/fleet/mini.yaml
+flash: {bytes: 16M, part: W25Q128JV}
+psram: {cs: 8, bytes: 8M, part: APS6404L}
+clocks:
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 133
+  flash_mhz: 66
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}   # shared with the PS/2 mouse
+usb: {native: host, hub: true}
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}
+ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
+nespad: {clk: 20, latch: 21, data: 26, data2: 27}
+i2c: {inst: 0, sda: 28, scl: 29, devices: {RV3032: 0x51}}
+led: {plain: 25}
+tape_in: 22             # behind the DIP switch
+gpio:
+  esp_tx: 20            # the NES clock and latch too: one or the other
+  esp_rx: 21
+pio:
+  video: 1
+  i2s: 2
+  ps2: 0
+  sd: 1
+  nespad: 2
+shared:
+  - [console.uart, ps2.mouse]
+  - [video.hdmi, video.vga]
+  - [nespad, gpio.esp_tx, gpio.esp_rx]

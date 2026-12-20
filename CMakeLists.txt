@@ -514,6 +514,10 @@ function(frank_linker_script target)
         set(_out ${CMAKE_CURRENT_BINARY_DIR}/${target}_memmap_frank.ld)
         file(WRITE ${_out} "${_ld}")
         pico_set_linker_script(${target} ${_out})
+    # the script INCLUDEs its fragments by name: the SDK's ld/ on the
+    # search path, as frank_firmware() has it, after any of the firmware's
+    # own (frank_linker_fragments puts those first)
+    target_link_options(${target} PRIVATE "LINKER:-L${FRANK_SDK_DIR}/ld")
         return()
     endif()
     if(NOT LS_STACK_KB)
@@ -626,6 +630,10 @@ ${_ov}    } > RAM
     set(_out ${CMAKE_CURRENT_BINARY_DIR}/${target}_memmap_frank.ld)
     file(WRITE ${_out} "${_ld}")
     pico_set_linker_script(${target} ${_out})
+    # the script INCLUDEs its fragments by name: the SDK's ld/ on the
+    # search path, as frank_firmware() has it, after any of the firmware's
+    # own (frank_linker_fragments puts those first)
+    target_link_options(${target} PRIVATE "LINKER:-L${FRANK_SDK_DIR}/ld")
 endfunction()
 
 # frank_console_wrap_getchar(<target>): every getchar_timeout_us() in the

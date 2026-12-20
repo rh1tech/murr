@@ -1,0 +1,50 @@
+# Olimex PICO-OP (Pico 2): frank-test's descriptor, drafted from boards/op.yaml (a frank-sdk
+# board, not FRANK's): no signature - its image declares the board.
+order: 22
+id: FRANK_BOARD_OLIMEX_PICO_PC
+name: Olimex PICO-OP (Pico 2)
+slug: picopc
+mcu: rp2350a
+role: single
+target: OP
+target_differences:
+  psram_cs: "a Pico-socket board: the PSRAM is the module's or the pads', found at run time (47, 8, 0)"
+caps:
+- CAP_VIDEO_HDMI
+- CAP_VIDEO_VGA
+- CAP_SD
+- CAP_AUDIO_PWM
+- CAP_PS2
+- CAP_GAMEPAD_NES
+- CAP_LED_PLAIN
+- CAP_USB_DEVICE
+- CAP_USB_HOST
+pico_socket: true
+module_memory: true
+pins:
+  led_plain: 25
+  pad_clk: 5
+  pad_d1: 20
+  pad_d2: 21
+  pad_latch: 9
+  ps2_kb_clk: 0
+  ps2_kb_dat: 1
+  ps2_ms_clk: 2
+  ps2_ms_dat: 3
+  pwm_l: 28
+  pwm_r: 27
+  sd_clk: 6
+  sd_cmd: 7
+  sd_cs: 22
+  sd_dat0: 4
+  uart_rx: 1
+  uart_tx: 0
+  video_base: 12
+flash_bytes: 0
+psram_bytes: 0
+manual_note: null
+hdmi_pairs:
+- CK-
+- D0-
+- D2-
+- D1-

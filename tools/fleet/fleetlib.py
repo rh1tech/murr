@@ -105,7 +105,7 @@ static void desc(const frank_board_desc_t *d) {
            (unsigned long long)d->caps);
     printf(", \"pico_socket\": %d, \"module_memory\": %d, \"pins\": ", d->pico_socket, d->module_memory);
     pins(&d->pins);
-    printf(", \"video_default\": %d, \"i2s_lr_swapped\": %d, \"sig\": [", (int)d->video_default, d->i2s_lr_swapped);
+    printf(", \"sig\": [");
     for (unsigned i = 0; i < d->sig_len; i++)
         printf("%s[%d, %d]", i ? ", " : "", d->sig[i].pin, (int)d->sig[i].expect);
     printf("], \"sig_len\": %d, \"flash_bytes\": %u, \"psram_bytes\": %u, \"manual_note\": ",

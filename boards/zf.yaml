@@ -1,0 +1,31 @@
+# zeroFRANK — an RP2350A board with PSRAM on GP8, HDMI, SD, I2S, and its
+# keyboard port on PIO-USB (D+ GP20).
+id: ZF
+name: zeroFRANK
+covers: [zeroFRANK]
+mcu: rp2350a
+role: single
+sources:
+  - frank-test core/board_table.c FRANK_BOARD_ZEROFRANK (netlist), boards/fleet/zero.yaml
+flash: {bytes: 16M, part: W25Q128JV}
+psram: {cs: 8, bytes: 8M, part: APS6404L}
+clocks:
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 133
+  flash_mhz: 66
+console:
+  default: usb          # the native port is device-only: the console, PIO-USB is the host
+  uart: {inst: 0, tx: 0, rx: 1}
+usb: {native: device, pio_usb_dp: 20}
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}
+led: {plain: 25}
+pio:
+  video: 1
+  i2s: 2
+  sd: 1
+  pio_usb: 0

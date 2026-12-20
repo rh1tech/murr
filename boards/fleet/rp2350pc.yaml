@@ -36,8 +36,6 @@ pins:
   led_plain: 25
   i2c_sda: 32
   i2c_scl: 33
-video_default: auto
-i2s_lr_swapped: false
 i2s_clk_swapped: true
 hdmi_pairs: [D0+, CK+, D2+, D1+]
 signature_name: sig_olimex_rp2350pc

@@ -1,9 +1,9 @@
-# Olimex PICO-PC (Pico 2) — target `PC`
+# Olimex PICO-OP (Pico 2) — target `OP`
 
-Generated from [`boards/pc.yaml`](../../boards/pc.yaml) by `tools/gen_boards.py`. Do not edit.
+Generated from [`boards/op.yaml`](../../boards/op.yaml) by `tools/gen_boards.py`. Do not edit.
 
 - **MCU:** RP2350A, role single
-- **Covers:** Olimex PICO-PC
+- **Covers:** Olimex PICO-OP
 - **Flash:** 4M
 - **PSRAM:** 8M on CS GPIO8; probed in the order GPIO47 / 8 / 0 (a pin the package lacks is skipped)
 - **Clocks:** CPU 504 MHz at 1.65 V, PSRAM ≤ 133 MHz, flash ≤ 66 MHz

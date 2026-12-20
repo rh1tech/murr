@@ -56,8 +56,6 @@ pins:
   pad_d2: 27
   tape_in: 22
   dip: 22
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_frank_a
 signature:
   2: high

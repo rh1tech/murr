@@ -35,8 +35,6 @@ pins:
   i2c_sda: 10
   i2c_scl: 11
   pio_usb_dp: 21
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_z0
 signature:
   0: float

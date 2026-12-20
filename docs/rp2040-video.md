@@ -7,7 +7,7 @@ Hardware validation is pending; start at the board default 252 MHz / 1.30 V.
 |---|---|---|---|---|---|
 | M1P1 | `m1p1_<name>.uf2` | yes | yes | yes | PAL / NTSC |
 | M2P1 | `m2p1_<name>.uf2` | yes | yes | yes | PAL / NTSC |
-| PCP1 | `pcp1_<name>.uf2` | yes | yes | yes | no pinout |
+| OPP1 | `opp1_<name>.uf2` | yes | yes | yes | no pinout |
 | Z0P1 | `z0p1_<name>.uf2` | yes | yes | no analog VGA pinout | no pinout |
 
 Use a separate build directory per board/back-end, for example:

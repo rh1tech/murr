@@ -1,0 +1,47 @@
+# FRANK Oldskool rev 2.00 (frank-lab/frank_oldskool) — a PGA2350 carrier
+# whose HDMI and VGA sockets share GP12-19 (the builder solders one in), a
+# NES pad on a DB9, a TDA1387T or a TDA1545A by JP6, an ESP-01S socket.
+id: OS
+name: FRANK Oldskool
+covers: [FRANK Oldskool rev 2.00]
+mcu: rp2350b
+role: single
+sources:
+  - frank-lab frank_oldskool (KiCad netlist, rev 2.00), boards/fleet/oldskool.yaml
+flash: {bytes: 16M, part: W25Q128JV}       # inside the PGA2350
+psram: {cs: 47, bytes: 8M, part: APS6404L} # inside the PGA2350 (R43 10K on the carrier)
+clocks:
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 168
+  psram_rxdelay: 6
+  flash_mhz: 126
+  flash_rxdelay: 5
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}   # J1, shared with the PS/2 mouse
+usb: {native: host, hub: true}    # MW7211A behind a 74HC4052 (S2 selects)
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}       # the same pins: what is soldered decides (JP3-JP5)
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}   # or a TDA1545A by JP6 (frank-test tests both)
+ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
+nespad: {clk: 20, latch: 21, data: 26, data2: 27}   # on the DB9
+led: {plain: 25}
+tape_in: 22
+gpio:
+  esp_gpio2: 23         # through 1K, 10K up
+  esp_gpio0: 24         # through 1K, 10K up
+  esp_tx: 38
+  esp_rx: 39
+pio:
+  video: 1
+  i2s: 2
+  ps2: 0
+  sd: 1
+  nespad: 2
+shared:
+  - [console.uart, ps2.mouse]
+  - [video.hdmi, video.vga]

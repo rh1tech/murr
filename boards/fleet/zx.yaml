@@ -6,7 +6,7 @@ name: FRANK ZX
 slug: zx
 mcu: rp2350b
 role: single
-target: null
+target: ZX
 caps:
 - CAP_PSRAM_QMI
 - CAP_SD
@@ -53,8 +53,6 @@ pins:
   kbd_row_base: 30
   kbd_col_len: 10
   kbd_row_len: 4
-video_default: auto
-i2s_lr_swapped: false
 signature_name: sig_zx
 signature:
   0: high
