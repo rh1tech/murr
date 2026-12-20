@@ -33,10 +33,12 @@ extern const uint8_t __flash_binary_end[];
 extern const uint8_t __frank_flash_reserve[];
 static uint32_t detected_bytes;
 
+/* The chip's own size once probed (frank_flash_probe, at boot): a board's
+ * flash differs by module (the Pico 2's 4 MB, a 16 MB one on the same
+ * board); the board file's only until then. At most the XIP window. */
 uint32_t frank_flash_size(void) {
-    uint32_t bytes = PICO_FLASH_SIZE_BYTES;
+    uint32_t bytes = detected_bytes ? detected_bytes : PICO_FLASH_SIZE_BYTES;
     if (bytes > FLASH_XIP_BYTES) bytes = FLASH_XIP_BYTES;
-    if (detected_bytes && detected_bytes < bytes) bytes = detected_bytes;
     return bytes;
 }
 
