@@ -58,7 +58,8 @@ static frank_timing_t sel_mode;   /* the one asked for, applied by apply_mode() 
 #define MODE_H_TOTAL_PIXELS (MODE_H_FRONT_PORCH + MODE_H_SYNC_WIDTH + MODE_H_BACK_PORCH + MODE_H_ACTIVE_PIXELS)
 #define MODE_V_TOTAL_LINES (MODE_V_FRONT_PORCH + MODE_V_SYNC_WIDTH + MODE_V_BACK_PORCH + MODE_V_ACTIVE_LINES)
 /* the widest mode a firmware uses (its blank line's size): PSXV_MAX_W=640
- * saves 320 bytes of SRAM where 800x600 is never set (frank-diablo) */
+ * saves 320 bytes of SRAM where 800x600 is never set (frank-diablo);
+ * PSXV_MAX_W=1024 lets psxv_set_mode take 1024x768 (frank-mac) */
 #ifdef PSXV_MAX_W
 #define MODE_MAX_H_ACTIVE PSXV_MAX_W
 #else
@@ -771,6 +772,9 @@ bool psxv_set_mode(int w, int h)
 {
     frank_timing_t t;
     int m = w == 640 && h == 480 ? FRANK_MODE_640x480_60 : w == 800 && h == 600 ? FRANK_MODE_800x600_72 : -1;
+    /* frank-mac: the catalogue's 1024x768 (at 504: 50.4 MHz, 1280 x 806, -H -V,
+     * frank-ecat's [28]), in a build whose lines are that wide */
+    if (w == 1024 && h == 768 && MODE_MAX_H_ACTIVE >= 1024) m = FRANK_MODE_1024x768;
     if (m < 0 || !frank_video_timing(m, FRANK_VB_HSTX, sys_mhz(), &t))
         return false;
     return psxv_set_timing(&t);
