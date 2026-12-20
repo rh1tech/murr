@@ -575,9 +575,6 @@ static bool backend_mode(int w, int h) {
  * clk_sys 315 MHz (the build sets it): the catalogue's NTSC TV row, so that
  * frame_lines() paces by the field. NTSC only - PAL's subcarrier is not a
  * whole fraction of any clock this chip can run. */
-#if !PICO_RP2040 && FRANK_CPU_MHZ != 315
-#error "frank-sdk cvbs: clk_sys 315 MHz only (88 x the NTSC subcarrier)"
-#endif
 #include "cvbs.h"
 static void cvbs_timing(void) {
     cur_mode_id = FRANK_MODE_TV_NTSC;
@@ -594,7 +591,7 @@ void frank_video_init(void) {
     extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
     frank_console_add("video", cmd_video, "the CVBS counters: fields, the line IRQ's time");
     if (!cvbs_init(FRANK_VIDEO_CVBS_PIN))
-        panic("MURR video: no CVBS on GPIO %d (clk_sys must be 315 MHz)", FRANK_VIDEO_CVBS_PIN);
+        panic("MURR video: no CVBS on GPIO %d (clk_sys must be near a multiple of 14.318 MHz: 315, 444, 501)", FRANK_VIDEO_CVBS_PIN);
     cvbs_set_row_source(tv_row);
     cvbs_timing();
 }

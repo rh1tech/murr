@@ -65,15 +65,18 @@ target_compile_definitions(frank_platform INTERFACE
     # for time-critical code and the PIO HDMI palette table
     PICO_CORE1_STACK_SIZE=0
 )
-# cvbs makes its samples from clk_sys and needs exactly 315 MHz (88 times the
-# NTSC subcarrier): the clock is set here when the build did not, and any
-# other is refused rather than left to show a picture with no colour lock.
+# cvbs makes its samples from clk_sys: 315 MHz (88 times the NTSC
+# subcarrier) is exact and set here when the build did not choose; another
+# clock is checked by cvbs_init (the subcarrier within CVBS_MAX_PPM). The
+# system PLL's reference is 6 MHz (the crystal / 2): with it the PLL makes
+# 501 MHz (-272 ppm, -974 Hz on the subcarrier), the nearest to 504; with
+# 12 MHz the nearest above 315 is 444 (+307 ppm)
 if(FRANK_VIDEO_OUT STREQUAL "cvbs")
     if(NOT DEFINED FRANK_CPU_MHZ OR "${FRANK_CPU_MHZ}" STREQUAL "")
         set(FRANK_CPU_MHZ 315)
-    elseif(NOT FRANK_CPU_MHZ EQUAL 315)
-        message(FATAL_ERROR "frank-sdk: FRANK_VIDEO_OUT=cvbs runs clk_sys at 315 MHz, not ${FRANK_CPU_MHZ}")
     endif()
+    target_compile_definitions(frank_platform INTERFACE PLL_SYS_REFDIV=2   # the boot clock as the SDK has it: 150 MHz
+        PLL_SYS_VCO_FREQ_HZ=1500000000 PLL_SYS_POSTDIV1=5 PLL_SYS_POSTDIV2=2)
 endif()
 # cmake -DFRANK_CPU_MHZ=378 (FRANK_VREG=VREG_VOLTAGE_1_80, FRANK_PSRAM_MHZ, ...): the
 # board header's clock values, overridden for every source of the firmware (the

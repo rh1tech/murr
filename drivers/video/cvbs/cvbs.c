@@ -24,6 +24,14 @@
  * Period 22 rather than 11 at half the clock: the same sample rate with 23
  * duty levels instead of 12, so 75 mV a step into the set's 75 R.
  *
+ * Other clocks: the period is clk_sys over the sample rate, rounded, and
+ * the clock is taken when that leaves the subcarrier within CVBS_MAX_PPM
+ * (a set's colour lock pulls in a few hundred hertz either way). The PLL
+ * makes only 157.5, 315 and 630 MHz exactly; 444 MHz is period 31 at
+ * +307 ppm (+1.1 kHz), with 32 levels of 53 mV; 501 MHz (the PLL's
+ * reference at 6 MHz) is period 35 at -272 ppm (-974 Hz), 36 levels of
+ * 47 mV.
+ *
  *
  * THE FIELD
  *
@@ -59,8 +67,12 @@
 #include "pico/time.h"
 
 /* ---- the sample grid: 4 x 315/88 MHz = 14.318 MHz ---- */
-#define SYS_HZ        315000000u
-#define PWM_PERIOD    22u                 /* clk_sys per sample            */
+#define SAMPLE_HZ     (315000000.0 / 22.0)
+#ifndef CVBS_MAX_PPM
+#define CVBS_MAX_PPM  400
+#endif
+static unsigned pwm_period = 22u;         /* clk_sys per sample            */
+#define PWM_PERIOD    pwm_period
 #define LINE          908u                /* 227 cycles, 63.42 us          */
 #define HALF          (LINE / 2u)
 #define FIELD_LINES   262u
@@ -82,8 +94,8 @@ _Static_assert(LINE % 4u == 0u, "every line must start on the same phase");
 #define BLANK_FIRST   9u
 #define PIC_FIRST     (FIELD_LINES - CVBS_H)   /* 22 */
 
-/* ---- levels: duty steps of 1.65 V / 22 = 75 mV into 75 R ---- */
-#define STEP_MV       75.0f
+/* ---- levels: duty steps of 1.65 V / period (75 mV at 22) into 75 R ---- */
+#define STEP_MV       (1650.0f / (float)pwm_period)
 #define SYNC_LV       0u
 #define BLANK_MV      286.0f              /* 0 IRE                         */
 #define WHITE_MV      1000.0f             /* 100 IRE                       */
@@ -228,7 +240,10 @@ static void __not_in_flash_func(cvbs_irq)(void) {
 
 bool cvbs_init(unsigned pin) {
     const uint32_t hz = clock_get_hz(clk_sys);
-    if (hz < SYS_HZ - 100000u || hz > SYS_HZ + 100000u) return false;
+    const unsigned period = (unsigned)((double)hz / SAMPLE_HZ + 0.5);
+    const double ppm = ((double)hz / period / SAMPLE_HZ - 1.0) * 1e6;
+    if (period < 11u || ppm > CVBS_MAX_PPM || ppm < -CVBS_MAX_PPM) return false;
+    pwm_period = period;
     if (pin >= NUM_BANK0_GPIOS) return false;
 
     cvbs_pin = pin;
