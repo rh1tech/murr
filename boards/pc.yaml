@@ -8,7 +8,7 @@ role: single
 sources:
   - pico-speccy cmake/board-pins.cmake PICO_PC
   - frank-dos src/board_config.h BOARD_PC
-flash: {bytes: 4M}
+flash: {bytes: 4M}      # the Pico 2's, until the chip is probed at boot (frank_flash_size): a 16 MB module gets its own
 psram: {cs: [47, 8, 0], bytes: 8M}   # in probe order: a Pico Plus 2 (RP2350B) in the socket has its own on 47; the board's pads are 8 and 0 (pico-speccy), a chip on 0 keeps the console UART / PS/2 pin; a stock Pico 2 finds none and the firmware runs from SRAM
 clocks:
   cpu_mhz: 504

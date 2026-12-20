@@ -23,6 +23,7 @@
 #include "hardware/structs/powman.h"
 #endif
 #include "hardware/structs/psm.h"
+#include "hardware/xip_cache.h"
 #include "hardware/structs/timer.h"
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
@@ -117,6 +118,15 @@ void __attribute__((noreturn)) frank_reboot(bool bootsel) {
         busy_wait_us(10);
     }
     save_and_disable_interrupts();
+#if !PICO_RP2040
+    /* Write the XIP cache's dirty PSRAM lines back while the PSRAM still
+     * speaks QPI: the code below runs from flash through the same cache, and
+     * a dirty line it evicts after the switch to SPI is written in the wrong
+     * protocol, jamming the bus (core 0 locks up; the chip comes back only
+     * after a power cycle). A firmware with its working data in PSRAM has
+     * plenty of them (frank-silenthill: ~BOOT~ in the game). */
+    xip_cache_clean_all();
+#endif
 #if PICO_RP2040
     frank_psram_reset_to_spi();
     frank_clocks_for_reboot();

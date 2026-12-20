@@ -431,7 +431,7 @@ TL_FN void tl_enc_pair(tl_t *t, uint32_t cur, uint32_t a, uint32_t b) {
             const uint32_t p = o + 2u * (uint32_t)s;                                               \
             const uint32_t a = (AEXPR), b = (BEXPR);                                               \
             const uint32_t ia = IDX(a), ib = a == b ? ia : IDX(b);                                 \
-            if (ia == ib || !(PAIR_IDX) || !TL_PAIRS || (ia | ib) + 1u > (uint32_t)(PAIR_IDX)) {   \
+            if (ia == ib || (PAIR_IDX) == 0 || !TL_PAIRS || (ia | ib) + 1u > (uint32_t)(PAIR_IDX)) {   \
                 TL_LOOKUP(ia + key_off, tl_enc(t, TL_CUR_, COL(ia)));                              \
             } else {                                                                               \
                 TL_LOOKUP(TL_PAIR_BASE + ia * (uint32_t)(PAIR_IDX) + ib,                           \
@@ -611,7 +611,7 @@ TL_FN void tl_enc_mask(tl_t *t, uint32_t cur, uint32_t a, uint32_t b, uint32_t l
             const uint32_t p = o + 2u * (uint32_t)s;                                               \
             const uint32_t a = p >> sh, b = (p + 1u) >> sh;                                        \
             const uint32_t ia = IDX(a), ix = a == b ? ia : IDX(b);                                 \
-            const uint32_t ib = !(PAIR_IDX) || (ia | ix) + 1u > (uint32_t)(PAIR_IDX) ? ia : ix;    \
+            const uint32_t ib = (PAIR_IDX) == 0 || (ia | ix) + 1u > (uint32_t)(PAIR_IDX) ? ia : ix;    \
             const uint32_t ph = (ph0 + (uint32_t)s) & g4;                                          \
             const uint32_t k_ = ia == ib ? ia : TL_PAIR_BASE + ia * (uint32_t)(PAIR_IDX) + ib;     \
             if (k_ != keys[ph]) {                                                                  \

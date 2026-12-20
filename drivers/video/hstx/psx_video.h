@@ -65,9 +65,10 @@ void psxv_init(void);
 void psxv_set_line_callback(psxv_line_cb_t cb);
 void psxv_set_vsync_callback(psxv_vsync_cb_t cb);
 
-/* The output mode: 800x600@72 (the default) or 640x480@60 (the catalogue's
- * rows at the running clk_sys); any time, from any core (the output stops
- * for a frame). false: no such mode. */
+/* The output mode: 800x600@72 (the default) or 640x480@60, or 1024x768 in a
+ * build with PSXV_MAX_W=1024 (frank-mac) - the catalogue's rows at the running
+ * clk_sys; any time, from any core (the output stops for a frame). false: no
+ * such mode. */
 bool psxv_set_mode(int w, int h);
 /* frank-sdk: any row (checked with frank_timing_check for HSTX at the
  * running clk_sys); the same stop and restart when running. The line

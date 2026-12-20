@@ -12,6 +12,7 @@
  * init under core 0 bus-faults (frank-blood).
  */
 #include "frank/platform.h"
+#include "frank/flash.h"
 
 #include <stdio.h>
 
@@ -36,7 +37,7 @@ extern void frank_stall_watch_start(void);
 extern void frank_heap_init(size_t psram_bytes);
 extern void frank_console_builtins(void);
 
-static bool early_done, clock_ok;
+static bool early_done, clock_ok, flash_probed;
 
 #if FRANK_RUNTIME_BOARD
 /* in the image's symbols, for frank check: a run-time board, so the boot guard
@@ -70,6 +71,10 @@ static void __attribute__((constructor(101))) frank_early_init(void) {
 #else
     frank_boot_guard();
     clock_ok = frank_clocks_init();
+    /* the flash's own size (frank_flash_size), before the PSRAM is in QPI and
+     * core 1 runs: a board's module may have more than its board file says */
+    frank_flash_info_t fi;
+    flash_probed = frank_flash_probe(FRANK_FLASH_CORE1_IDLE, &fi) == FRANK_FLASH_OK;
 #ifdef FRANK_HAS_PSRAM
     psram_bytes = frank_psram_init();
 #endif
@@ -104,6 +109,10 @@ void frank_init(const char *name, const char *version) {
            FRANK_CONSOLE_USB ? "USB CDC" : "UART");
     frank_report_boot();
     if (!clock_ok) printf("boot: %d MHz unreachable, running at 252 MHz\n", FRANK_CPU_MHZ);
+#if !FRANK_RUNTIME_BOARD
+    printf("flash: %lu MB%s\n", (unsigned long)(frank_flash_size() >> 20),
+           flash_probed ? " (the chip's JEDEC size)" : " (the board file's: the chip did not answer)");
+#endif
     frank_clocks_report();
 #if FRANK_RUNTIME_BOARD
     printf("board: %s (%s build)\n", frank_runtime_board, FRANK_BOARD_ID);
