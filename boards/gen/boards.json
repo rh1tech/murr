@@ -2771,6 +2771,241 @@
    }
   }
  },
+ "PG": {
+  "audio": {
+   "i2s": {
+    "bclk": 10,
+    "dac": "TDA1387",
+    "data": 9,
+    "lrck": 11
+   }
+  },
+  "clocks": {
+   "cpu_mhz": 504,
+   "flash_mhz": 126,
+   "flash_rxdelay": 5,
+   "psram_mhz": 168,
+   "psram_rxdelay": 6,
+   "vreg": 1.65
+  },
+  "console": {
+   "default": "usb",
+   "uart": {
+    "inst": 0,
+    "rx": 1,
+    "tx": 0
+   }
+  },
+  "covers": [
+   "FRANK PGA rev 2.00"
+  ],
+  "flash": {
+   "bytes": "16M",
+   "part": "W25Q128JV"
+  },
+  "gpio": {
+   "0": [
+    "console.uart",
+    "ps2"
+   ],
+   "1": [
+    "console.uart",
+    "ps2"
+   ],
+   "10": [
+    "audio.i2s"
+   ],
+   "11": [
+    "audio.i2s"
+   ],
+   "12": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "13": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "14": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "15": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "16": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "17": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "18": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "19": [
+    "video.hdmi",
+    "video.vga"
+   ],
+   "2": [
+    "ps2"
+   ],
+   "22": [
+    "tape_in"
+   ],
+   "23": [
+    "gpio.esp_gpio2"
+   ],
+   "24": [
+    "gpio.esp_gpio0"
+   ],
+   "25": [
+    "led"
+   ],
+   "28": [
+    "i2c"
+   ],
+   "29": [
+    "i2c"
+   ],
+   "3": [
+    "ps2"
+   ],
+   "30": [
+    "video.cvbs"
+   ],
+   "36": [
+    "gpio.esp_rst"
+   ],
+   "38": [
+    "gpio.esp_tx"
+   ],
+   "39": [
+    "gpio.esp_rx"
+   ],
+   "4": [
+    "sd"
+   ],
+   "40": [
+    "gpio.sdio_clk"
+   ],
+   "41": [
+    "gpio.sdio_cmd"
+   ],
+   "42": [
+    "gpio.rs232_cts"
+   ],
+   "43": [
+    "gpio.sdio_dat0"
+   ],
+   "44": [
+    "gpio.sdio_dat1"
+   ],
+   "45": [
+    "gpio.sdio_dat2"
+   ],
+   "46": [
+    "gpio.sdio_dat3"
+   ],
+   "47": [
+    "psram"
+   ],
+   "5": [
+    "sd"
+   ],
+   "6": [
+    "sd"
+   ],
+   "7": [
+    "sd"
+   ],
+   "9": [
+    "audio.i2s"
+   ]
+  },
+  "i2c": {
+   "devices": {
+    "DS3231": 104
+   },
+   "inst": 0,
+   "scl": 29,
+   "sda": 28
+  },
+  "id": "PG",
+  "led": {
+   "plain": 25
+  },
+  "mcu": "rp2350b",
+  "name": "FRANK PGA rev 2 (single PGA2350, M2 pinout)",
+  "pio": {
+   "i2s": 2,
+   "ps2": 0,
+   "sd": 1,
+   "video": 1
+  },
+  "pio_gpio_base": {
+   "0": 0,
+   "1": 0,
+   "2": 0
+  },
+  "ps2": {
+   "kbd_clk": 2,
+   "kbd_dat": 3,
+   "mouse_clk": 0,
+   "mouse_dat": 1
+  },
+  "psram": {
+   "bytes": "8M",
+   "cs": 47,
+   "part": "APS6404L"
+  },
+  "role": "single",
+  "sd": {
+   "clk": 6,
+   "cmd": 7,
+   "dat0": 4,
+   "dat3": 5,
+   "mode": "spi",
+   "spi": 0
+  },
+  "shared": [
+   [
+    "console.uart",
+    "ps2.mouse"
+   ],
+   [
+    "video.hdmi",
+    "video.vga"
+   ]
+  ],
+  "sources": [
+   "murmulator hardware/frank_pga docs/2/00/schematics.pdf (rev 2.00)",
+   "frank-test core/board_table.c FRANK_BOARD_FRANK_PGA2 (measured on the bench)"
+  ],
+  "tape_in": 22,
+  "usb": {
+   "native": "host"
+  },
+  "video": {
+   "cvbs": {
+    "pin": 30
+   },
+   "hdmi": {
+    "backend": "hstx",
+    "base": 12,
+    "clk": 12,
+    "data": 14,
+    "invert_pairs": true,
+    "rgb_not_bgr": true
+   },
+   "vga": {
+    "base": 12
+   }
+  }
+ },
  "SB": {
   "clocks": {
    "cpu_mhz": 504,

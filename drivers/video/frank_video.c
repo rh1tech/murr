@@ -129,12 +129,14 @@ static void __attribute__((unused)) catalogue_init(int vb) {   /* not on HSTX */
      ((FRANK_VIDEO_HDMI_BACKEND_HSTX && !FRANK_VIDEO_USE_PIO && !FRANK_VIDEO_HDMI_LUT) || FRANK_VIDEO_HDMI_LUT))
 #define FRANK_VIDEO_LINES                                                                         \
     ((FRANK_VIDEO_OUT_VGA && FRANK_VIDEO_VGA_SCAN) || FRANK_VIDEO_OUT_TFT ||                      \
-     (!FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && FRANK_VIDEO_HDMI_LINES))
+     (!FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && !FRANK_VIDEO_OUT_CVBS && \
+      FRANK_VIDEO_HDMI_LINES))
 /* hdmi_pio is this build's output (a board's HDMI back-end is in its header
  * whatever FRANK_VIDEO_OUT or FRANK_HDMI_BACKEND is: murm is not hdmi_pio) */
 #define FRANK_VIDEO_HDMI_PIO_OUT                                                                  \
     ((FRANK_VIDEO_HDMI_BACKEND_PIO || FRANK_VIDEO_USE_PIO) && !FRANK_VIDEO_HDMI_MURM &&           \
-     !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && !FRANK_VIDEO_OUT_TFT)
+     !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && !FRANK_VIDEO_OUT_CVBS && \
+     !FRANK_VIDEO_OUT_TFT)
 #if FRANK_VIDEO_LINES
 /* ---- the line path's state, shared by those back-ends ---- */
 static frank_video_line_fn line_fn;
@@ -172,7 +174,7 @@ static void __not_in_flash_func(rows_as_lines)(uint32_t row, uint32_t sub, frank
 }
 #endif
 
-#if FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_OUT_TV
+#if FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_OUT_TV || FRANK_VIDEO_OUT_CVBS
 /* the TV outputs take lines too, PAL8 on the frame palette and 320 wide only
  * (a palette per line or 12-bit colour would cost the encoder more than a
  * line's time): the line callback's line is the row; any other is black */
@@ -566,6 +568,51 @@ static bool backend_mode(int w, int h) {
     if (w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H) return tv_hires_want = true, true;
     return false;
 }
+
+#elif FRANK_VIDEO_OUT_CVBS
+/* ================= CVBS: NTSC colour composite from one PWM pin (drivers/video/cvbs) ================= */
+/* 320x240 rows from the row callback on the frame palette, 240p NTSC at
+ * clk_sys 315 MHz (the build sets it): the catalogue's NTSC TV row, so that
+ * frame_lines() paces by the field. NTSC only - PAL's subcarrier is not a
+ * whole fraction of any clock this chip can run. */
+#if !PICO_RP2040 && FRANK_CPU_MHZ != 315
+#error "frank-sdk cvbs: clk_sys 315 MHz only (88 x the NTSC subcarrier)"
+#endif
+#include "cvbs.h"
+static void cvbs_timing(void) {
+    cur_mode_id = FRANK_MODE_TV_NTSC;
+    frank_video_timing(cur_mode_id, FRANK_VB_TV, sys_mhz(), &cur_timing);
+    window_whole(&window);
+}
+static void cmd_video(const char *args) {
+    (void)args;
+    printf("video: cvbs NTSC on GPIO %d, %lu fields, line IRQ %lu us at most\n", FRANK_VIDEO_CVBS_PIN,
+           (unsigned long)cvbs_fields, (unsigned long)cvbs_irq_max_us);
+    cvbs_irq_max_us = 0;
+}
+void frank_video_init(void) {
+    extern void frank_console_add(const char *name, void (*fn)(const char *), const char *help);
+    frank_console_add("video", cmd_video, "the CVBS counters: fields, the line IRQ's time");
+    if (!cvbs_init(FRANK_VIDEO_CVBS_PIN))
+        panic("MURR video: no CVBS on GPIO %d (clk_sys must be 315 MHz)", FRANK_VIDEO_CVBS_PIN);
+    cvbs_set_row_source(tv_row);
+    cvbs_timing();
+}
+void frank_video_set_vsync_callback(void (*fn)(void)) { cvbs_set_vsync(fn); }
+void frank_video_set_palette(const uint8_t *rgb, int stride) {
+    for (int i = 0; i < 256; i++) {
+        const uint8_t *c = rgb + i * stride;
+        cvbs_set_palette((uint8_t)i, c[0], c[1], c[2]);
+    }
+}
+void frank_video_set_dvi(bool dvi) { (void)dvi; }
+void frank_video_set_composite_pal(bool pal) { (void)pal; }   /* NTSC only */
+void frank_video_start(void) {
+    cvbs_start();   /* the line IRQ (DMA_IRQ_0) is bound to this core */
+}
+uint32_t frank_video_frame_count(void) { return cvbs_fields; }
+const char *frank_video_backend(void) { return "cvbs"; }
+static bool backend_mode(int w, int h) { return w == FRANK_VIDEO_W && h == FRANK_VIDEO_H; }
 
 #elif FRANK_VIDEO_OUT_TV
 /* ================= TV: 15 kHz RGB, composite sync, on the VGA ladder (drivers/video/tv) ================= */
@@ -2424,7 +2471,7 @@ int frank_video_vb(void) {
     return FRANK_VB_PIO;
 #elif FRANK_VIDEO_OUT_COMPOSITE
     return FRANK_VB_SOFTTV;
-#elif FRANK_VIDEO_OUT_TV
+#elif FRANK_VIDEO_OUT_TV || FRANK_VIDEO_OUT_CVBS
     return FRANK_VB_TV;
 #elif FRANK_VIDEO_OUT_VGA
     return FRANK_VB_VGA_HSTX;   /* DispHSTX: 640x480 60 Hz only, 320x240 or 640x480 on it */
@@ -2432,10 +2479,13 @@ int frank_video_vb(void) {
     return FRANK_VB_PIO;   /* murm: hdmi_pio's scheme, DVI only */
 #endif
 }
-#if FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_OUT_TV
-/* their two rows: the standard, before start */
+#if FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_OUT_TV || FRANK_VIDEO_OUT_CVBS
+/* their two rows: the standard, before start (CVBS: NTSC only) */
 bool frank_video_select_mode(int m) {
     if (m != FRANK_MODE_TV_PAL && m != FRANK_MODE_TV_NTSC) return false;
+#if FRANK_VIDEO_OUT_CVBS
+    if (m != FRANK_MODE_TV_NTSC) return false;
+#endif
     if (m != cur_mode_id) frank_video_set_composite_pal(m == FRANK_MODE_TV_PAL);
     return m == cur_mode_id;
 }
@@ -2529,7 +2579,7 @@ void frank_video_set_framebuffer(const uint8_t *fb) {
 #endif
 }
 
-#if !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV
+#if !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && !FRANK_VIDEO_OUT_CVBS
 void frank_video_set_composite_pal(bool pal) { (void)pal; }
 #endif
 #if !FRANK_VIDEO_OUT_TFT
@@ -2550,7 +2600,7 @@ void frank_video_set_vga_pwm_phase(int n) { (void)n; }
 int frank_video_output(void) {
 #if FRANK_VIDEO_OUT_VGA
     return FRANK_VIDEO_OUTPUT_VGA;
-#elif FRANK_VIDEO_OUT_COMPOSITE
+#elif FRANK_VIDEO_OUT_COMPOSITE || FRANK_VIDEO_OUT_CVBS
     return FRANK_VIDEO_OUTPUT_COMPOSITE;
 #elif FRANK_VIDEO_OUT_TV
     return FRANK_VIDEO_OUTPUT_TV;
@@ -2568,7 +2618,7 @@ bool frank_video_select_output(int output) { return output == frank_video_output
 #define FRANK_HDMI_SOFT_CLK 0
 #endif
 #if defined(FRANK_VIDEO_HDMI_CLK) && !FRANK_VIDEO_OUT_VGA && !FRANK_VIDEO_OUT_COMPOSITE && !FRANK_VIDEO_OUT_TV && \
-    !FRANK_VIDEO_OUT_TFT
+    !FRANK_VIDEO_OUT_CVBS && !FRANK_VIDEO_OUT_TFT
 #define FRANK_VIDEO_HDMI_OUT 1
 #include "hardware/gpio.h"
 #else

@@ -1,0 +1,56 @@
+# FRANK PGA rev 2 — a single PGA2350 on the Murmulator 2.0 pinout, with a
+# one-pin composite output, a DS3231 and an RS232 port that shares the ESP-01's
+# UART. The M2 pinout's HDMI/VGA, SD, audio, PS/2 and LED pins are unchanged.
+id: PG
+name: FRANK PGA rev 2 (single PGA2350, M2 pinout)
+covers: [FRANK PGA rev 2.00]
+mcu: rp2350b
+role: single
+sources:
+  - murmulator hardware/frank_pga docs/2/00/schematics.pdf (rev 2.00)
+  - frank-test core/board_table.c FRANK_BOARD_FRANK_PGA2 (measured on the bench)
+flash: {bytes: 16M, part: W25Q128JV}       # inside the PGA2350
+psram: {cs: 47, bytes: 8M, part: APS6404L} # inside the PGA2350
+clocks:                 # the M2's; FRANK_VIDEO_OUT=cvbs runs the build at 315 MHz
+  cpu_mhz: 504
+  vreg: 1.65
+  psram_mhz: 168
+  psram_rxdelay: 6
+  flash_mhz: 126
+  flash_rxdelay: 5
+console:
+  default: usb
+  uart: {inst: 0, tx: 0, rx: 1}   # J10, shared with the PS/2 mouse (JP1 drops the mouse pull-ups)
+usb: {native: host}     # through a 74HC4052 to the MW7211A hub (RUN) or the USB-C socket (S4 = GND)
+video:
+  hdmi: {backend: hstx, base: 12, clk: 12, data: 14, rgb_not_bgr: true, invert_pairs: true}
+  vga: {base: 12}       # the same eight pins through the resistor ladder
+  cvbs: {pin: 30}       # one pin: GPIO30 -> 75 R -> RCA, 470 pF to ground (drivers/video/cvbs)
+sd: {mode: spi, spi: 0, clk: 6, cmd: 7, dat0: 4, dat3: 5}   # wired a second time as 4-bit SDIO on 40/41/43-46
+audio:
+  i2s: {data: 9, bclk: 10, lrck: 11, dac: TDA1387}
+ps2: {kbd_clk: 2, kbd_dat: 3, mouse_clk: 0, mouse_dat: 1}
+i2c: {inst: 0, sda: 28, scl: 29, devices: {DS3231: 0x68}}
+led: {plain: 25}
+tape_in: 22
+gpio:                   # the rest the board wires, claimed so nothing else takes them
+  esp_tx: 38            # UART1 to the ESP-01's RX, and the MAX232's T1IN: ESP-01 or RS232, not both
+  esp_rx: 39            # the ESP-01's TX; the MAX232's R1OUT only pulls low through a Schottky
+  esp_gpio2: 23         # through 1K, 10K up; also the RS232 RTS (MAX232 T2IN)
+  esp_gpio0: 24         # through 1K, 10K up
+  esp_rst: 36           # through JP2 (close it to let the RP reset the ESP)
+  rs232_cts: 42         # MAX232 R2OUT through a Schottky, 4.7K up
+  sdio_clk: 40          # the card's second wiring, for a PIO SDIO driver
+  sdio_cmd: 41
+  sdio_dat0: 43
+  sdio_dat1: 44
+  sdio_dat2: 45
+  sdio_dat3: 46
+pio:                    # the PIO instance each driver takes on this board
+  video: 1
+  i2s: 2
+  ps2: 0
+  sd: 1
+shared:                 # pins two functions may claim; a build picks one
+  - [console.uart, ps2.mouse]
+  - [video.hdmi, video.vga]

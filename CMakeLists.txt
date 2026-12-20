@@ -65,6 +65,16 @@ target_compile_definitions(frank_platform INTERFACE
     # for time-critical code and the PIO HDMI palette table
     PICO_CORE1_STACK_SIZE=0
 )
+# cvbs makes its samples from clk_sys and needs exactly 315 MHz (88 times the
+# NTSC subcarrier): the clock is set here when the build did not, and any
+# other is refused rather than left to show a picture with no colour lock.
+if(FRANK_VIDEO_OUT STREQUAL "cvbs")
+    if(NOT DEFINED FRANK_CPU_MHZ OR "${FRANK_CPU_MHZ}" STREQUAL "")
+        set(FRANK_CPU_MHZ 315)
+    elseif(NOT FRANK_CPU_MHZ EQUAL 315)
+        message(FATAL_ERROR "frank-sdk: FRANK_VIDEO_OUT=cvbs runs clk_sys at 315 MHz, not ${FRANK_CPU_MHZ}")
+    endif()
+endif()
 # cmake -DFRANK_CPU_MHZ=378 (FRANK_VREG=VREG_VOLTAGE_1_80, FRANK_PSRAM_MHZ, ...): the
 # board header's clock values, overridden for every source of the firmware (the
 # header's #ifndef yields; at a clock other than the board's tuned one it falls
@@ -94,9 +104,11 @@ target_include_directories(frank_video INTERFACE
 # vga_scan's, FRANK_VGA_BACKEND pio or hstx_pwm), frank_video_auto.c the API
 # tv: 15 kHz RGB with composite sync on the VGA ladder (SCART RGB; pico-speccy's
 # drivers/tv), PAL or NTSC lines; tft: an ST7789 or ILI9341 320x240 panel over
-# PIO SPI (pico-speccy's drivers/st7789), FRANK_TFT_PANEL / FRANK_TFT_INVERT
-set(FRANK_VIDEO_OUT "hdmi" CACHE STRING "Video output: hdmi, vga, composite, tv, tft or auto (hdmi and vga)")
-set_property(CACHE FRANK_VIDEO_OUT PROPERTY STRINGS hdmi vga composite tv tft auto)
+# PIO SPI (pico-speccy's drivers/st7789), FRANK_TFT_PANEL / FRANK_TFT_INVERT;
+# cvbs: NTSC colour composite from the one pin of the board's video.cvbs
+# (drivers/video/cvbs), 240p, clk_sys 315 MHz
+set(FRANK_VIDEO_OUT "hdmi" CACHE STRING "Video output: hdmi, vga, composite, cvbs, tv, tft or auto (hdmi and vga)")
+set_property(CACHE FRANK_VIDEO_OUT PROPERTY STRINGS hdmi vga composite cvbs tv tft auto)
 if(FRANK_VIDEO_OUT STREQUAL "auto")
     if(FRANK_BOARD_VGA_BASE STREQUAL "" OR FRANK_BOARD_VIDEO_BACKEND STREQUAL "")
         message(FATAL_ERROR "frank-sdk: FRANK_VIDEO_OUT=auto needs HDMI and VGA on ${FRANK_BOARD} (video.hdmi, video.vga)")
@@ -244,6 +256,14 @@ elseif(FRANK_VIDEO_OUT STREQUAL "tft")
         FRANK_TFT_ILI9341=${_tft_ili} FRANK_TFT_INVERT=${_tft_inv})
     target_link_libraries(frank_video INTERFACE hardware_pwm)
     pico_generate_pio_header(frank_video ${FRANK_SDK_DIR}/drivers/video/tft/tft_spi.pio)
+elseif(FRANK_VIDEO_OUT STREQUAL "cvbs")
+    if(FRANK_BOARD_CVBS_PIN STREQUAL "")
+        message(FATAL_ERROR "frank-sdk: FRANK_VIDEO_OUT=cvbs needs a one-pin composite output: ${FRANK_BOARD} has none (video.cvbs)")
+    endif()
+    target_sources(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/cvbs/cvbs.c)
+    target_include_directories(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/cvbs)
+    target_compile_definitions(frank_video INTERFACE FRANK_VIDEO_OUT_CVBS=1)
+    target_link_libraries(frank_video INTERFACE hardware_pwm hardware_dma)
 elseif(FRANK_VIDEO_OUT STREQUAL "composite")
     target_sources(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/composite/composite_tv.c)
     target_include_directories(frank_video INTERFACE ${FRANK_SDK_DIR}/drivers/video/composite)
