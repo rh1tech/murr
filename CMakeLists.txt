@@ -41,6 +41,8 @@ target_sources(frank_platform INTERFACE
     ${FRANK_SDK_DIR}/platform/recovery.c
     ${FRANK_SDK_DIR}/platform/dlmalloc_frank.c
     ${FRANK_SDK_DIR}/platform/test_pins.c
+    # frank_init probes the flash's size (frank_flash_probe): every image needs it
+    ${FRANK_SDK_DIR}/platform/flash.c
 )
 target_include_directories(frank_platform INTERFACE
     ${FRANK_SDK_DIR}/platform/include
@@ -671,8 +673,9 @@ target_link_libraries(frank_storage INTERFACE frank_platform hardware_spi hardwa
     hardware_flash ${_xip_cache})
 
 # ---- primary flash storage after the firmware (frank/flash.h, docs/flash.md) ----
+# (platform/flash.c is frank_platform's, which frank_init needs; the name stays
+# for the firmware that links it)
 add_library(frank_flash INTERFACE)
-target_sources(frank_flash INTERFACE ${FRANK_SDK_DIR}/platform/flash.c)
 target_link_libraries(frank_flash INTERFACE frank_platform pico_multicore)
 
 # ---- audio: I2S (+ TLV320), PWM or HDMI (frank/audio.h) ----
