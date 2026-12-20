@@ -11,6 +11,8 @@ from pathlib import Path
 
 FLASH = (0x10000000, 0x11000000)
 PSRAM = (0x11000000, 0x12000000)
+SRAM = (0x20000000, 0x20090000)   # main SRAM and the scratch banks, both chips
+CLONE = re.compile(r"\.(constprop|isra|part|cold|lto_priv)(\.\d+)*")   # GCC's clones of a function
 
 
 def _nm(elf: str) -> list[tuple[int, int, str, str]]:
@@ -102,7 +104,22 @@ def check(elf: str, irq_roots: list[str] | None = None) -> dict:
             if s and _in(s[0], FLASH):
                 find("irq-calls-flash", f"{fn} at {s[0]:#x} (reached from {', '.join(irq_roots)}) is in flash")
 
-    # data the DMA must not touch: buffers handed to DMA should not be in PSRAM;
+    # SRAM code calling a compiler-made clone in flash: a static inline the
+    # compiler left out of line (two callers), or a part it split off, goes to
+    # .text whatever section its caller is in. A call from SRAM to flash needs a
+    # veneer, and the linker puts it beside the caller: a veneer in SRAM whose
+    # target is such a clone in flash. Deliberate calls into flash (cold paths)
+    # are named functions and are not flagged.
+    for a, size, t, name in syms:
+        m = re.fullmatch(r"__(.+)_veneer", name)
+        if not m or not _in(a, SRAM) or not CLONE.search(m.group(1)):
+            continue
+        s = by.get(m.group(1))
+        if s and _in(s[0], FLASH):
+            find("sram-calls-flash-clone", f"{m.group(1)} at {s[0]:#x} is in flash, called from SRAM code: "
+                                           "a static inline left out of line (frank-amiga 2.02's PIO HDMI)")
+
+    # data the DMA must not touch:buffers handed to DMA should not be in PSRAM;
     # flagged here are PSRAM objects named like DMA buffers
     for a, size, t, name in syms:
         if _in(a, PSRAM) and re.search(r"dma|line_?buf|scanline|i2s_buf|audio_buf", name, re.I):

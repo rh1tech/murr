@@ -167,6 +167,20 @@ def test_lint_boot_guard_optional_at_run_time(tmp_path, monkeypatch):
     assert lint.check(_fake_elf(tmp_path, monkeypatch, s))["ok"]
 
 
+def test_lint_sram_calls_flash_clone(tmp_path, monkeypatch):
+    # frank-amiga 2.02: build_line (SRAM) called tl_active.constprop.0 in flash
+    s = dict(RECOVERY, frank_boot_guard=0x10000300, build_line=0x20009398,
+             **{"tl_active.constprop.0": 0x10021504, "__tl_active.constprop.0_veneer": 0x20019168,
+                # a named function in flash, called on purpose (a cold path): not flagged
+                "cia_int": 0x10030000, "__cia_int_veneer": 0x20019170,
+                # a clone in SRAM, or a veneer in flash (flash calling SRAM): not flagged
+                "copy.part.0": 0x2000A000, "__copy.part.0_veneer": 0x20019178,
+                "w.isra.0": 0x10031000, "__w.isra.0_veneer": 0x10031100})
+    r = lint.check(_fake_elf(tmp_path, monkeypatch, s))
+    assert [f["rule"] for f in r["findings"]] == ["sram-calls-flash-clone"]
+    assert "tl_active.constprop.0" in r["findings"][0]["detail"]
+
+
 def test_console_falls_back_to_the_probe_uart(monkeypatch):
     from frank_mcp import bench
     ports = [{"device": "/dev/cdc", "serial": "BOARD", "probe": False},
