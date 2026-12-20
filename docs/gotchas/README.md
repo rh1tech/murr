@@ -15,6 +15,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [picotool load fails verify: the PSRAM is stuck driving the bus](psram-cs-stuck-noisy-flash.md)
 - [SDK 2.2 runs .preinit_array again on core 1](preinit-runs-on-core1.md)
 - [Interrupt handlers must not call into flash](irq-code-in-flash.md)
+- [A static inline called twice leaves SRAM for flash](sram-code-calls-flash-clone.md)
 - [The SDK's 4 KB main stack overflows into core 1's](stack-overflow-4k.md)
 - [The video IRQ owns core 1: never mask interrupts there](video-irq-core1.md)
 - [Waveshare PiZero (Z0): HDMI only through frank-quake2's PIO driver](z0-hdmi-pio.md)
@@ -40,3 +41,4 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [Wait for room in the ring the output actually drains](audio-free-follows-output.md)
 - [When two sources disagree about a pin, stop](pin-sources-disagree.md)
 - [Keep something moving on a test screen](static-screen-looks-frozen.md)
+- [A build directory keeps the defaults it was configured with](cmake-cache-keeps-defaults.md)
