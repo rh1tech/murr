@@ -134,6 +134,20 @@ static uint8_t border8;                  /* the border colour's pin byte */
 static uint32_t borderw;                 /* and word */
 static vga_scan_line_fn line_fn;
 static const uint16_t *frame_pal;
+/* The line's palette in pin bytes, by screen column mod 4 (lsel): the 2x2
+ * dither's two tables a line parity (lut[2p] the even column's, lut[2p + 1]
+ * the odd's), built once a palette and kept (lkey) instead of every line,
+ * which took a third of the line interrupt (frank-idtech1's prefetch on
+ * core 1 starved: black rows); the other modes build lut[0..3] each line.
+ * pal_ver moves whenever the frame palette or the tables change. */
+static const uint8_t *lsel[4];
+static volatile uint32_t pal_ver;
+static struct { const uint16_t *pal; uint32_t f, n, ver; bool ok; } lkey[2];
+void vga_scan_palette_changed(void) { pal_ver++; }
+static inline void lsel_own(void) {
+    lkey[0].ok = lkey[1].ok = false;
+    for (int c = 0; c < 4; c++) lsel[c] = m->l.lut[c];
+}
 #if FRANK_VIDEO_MASK
 static const uint32_t *volatile cmix;    /* the colour mix, or NULL */
 bool vga_scan_set_colour_mix(const uint32_t *mix) {
@@ -149,6 +163,14 @@ static inline uint32_t px_bytes(void) { return wide ? 4u : 1u; }
 
 /* ---- colour tables ---- */
 static const uint8_t M2[2][2] = {{0, 2}, {3, 1}};
+/* The 2x2's columns swap every other pair of lines. Its 1/4 and 3/4 mixes
+ * have their one odd pixel in one column of the two: a doubled 320-wide
+ * picture (each source pixel one 2x2 cell) showed it as a black line in
+ * every pixel's left column, down the whole screen (frank-idtech1's Doom,
+ * frank-build's Duke on M2's PIO VGA). Swapped by source row, the odd pixel
+ * goes left and right in turn: no column of its own. */
+static inline uint32_t __not_in_flash_func(pair_swap)(uint32_t y) { return (y >> 1 & 1) * 8u; }
+static inline uint32_t __not_in_flash_func(pair_x)(uint32_t v, uint32_t sw) { return (v >> sw | v << sw) & 0xffffu; }
 static const uint8_t M4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 /* a 4-bit channel as the code below it and how many of the matrix's positions
  * take the code above (of 4 in 2x2, of 16 in 4x4), the mix's light nearest */
@@ -204,6 +226,7 @@ static void build_pwm(void) {
 }
 
 static void build_tables(void) {
+    pal_ver++;
     if (colour == FRANK_VGA_PWM) {
         build_pwm();
         return;
@@ -242,7 +265,7 @@ static inline uint32_t __not_in_flash_func(pin8)(uint32_t c, uint32_t x, uint32_
         const uint32_t v = m->t.q.gb[yy][cp][c & 0xff] | m->t.q.r[yy][cp][c >> 8 & 15];
         return x & 1 ? v >> 8 : v & 0xff;
     }
-    const uint32_t v = m->t.pair[y & 1][c & 0xfff];
+    const uint32_t v = pair_x(m->t.pair[y & 1][c & 0xfff], pair_swap(y));
     return x & 1 ? v >> 8 : v & 0xff;
 }
 static inline uint32_t __not_in_flash_func(pinw)(uint32_t c, uint32_t x, uint32_t y) {
@@ -329,6 +352,7 @@ static void VGA_O2 __not_in_flash_func(line_palette)(const frank_line_t *ln, uin
     const uint32_t f = ln->flags;
 #if FRANK_VGA_SCAN_PWM
     if (colour == FRANK_VGA_PWM) {
+        lkey[0].ok = lkey[1].ok = false;
         for (uint32_t i = 0; i < n; i++) m->l.lutw[i] = m->t.pwm[dim(pal[i], f) & 0xfff];
         return;
     }
@@ -343,6 +367,7 @@ static void VGA_O2 __not_in_flash_func(line_palette)(const frank_line_t *ln, uin
     const uint32_t mk = 0;
 #endif
     if (odd || mk || cm) {
+        lsel_own();
         /* a CRT grille: each column mod 4 its own palette (pal_odd), or the
          * line's through the colour mix, the DIM flags and its level (mask) */
         const uint32_t np = ln->fmt == FRANK_PX_PAL4 ? 16 : 256;
@@ -355,7 +380,7 @@ static void VGA_O2 __not_in_flash_func(line_palette)(const frank_line_t *ln, uin
         for (uint32_t c = 0; c < 4; c++) {
             const uint16_t *tc = tp[c];
             uint8_t *lc = m->l.lut[c];
-            const uint32_t sh = c & 1 ? 8 : 0, lvc = lv[c];
+            const uint32_t sh = (c & 1 ? 8 : 0) ^ pair_swap(y), lvc = lv[c];
             if (colour == FRANK_VGA_DITHER4) {
                 const uint16_t *g = m->t.q.gb[y & 3][c >> 1 & 1], *r = m->t.q.r[y & 3][c >> 1 & 1];
                 for (uint32_t i = 0; i < n; i++) {
@@ -378,6 +403,7 @@ static void VGA_O2 __not_in_flash_func(line_palette)(const frank_line_t *ln, uin
     }
 #endif
     if (colour == FRANK_VGA_DITHER4) {
+        lsel_own();
         const uint32_t yy = y & 3;
         const uint16_t *g0 = m->t.q.gb[yy][0], *g1 = m->t.q.gb[yy][1];
         const uint16_t *r0 = m->t.q.r[yy][0], *r1 = m->t.q.r[yy][1];
@@ -391,12 +417,22 @@ static void VGA_O2 __not_in_flash_func(line_palette)(const frank_line_t *ln, uin
         }
         return;
     }
-    const uint16_t *pp = m->t.pair[y & 1];
-    for (uint32_t i = 0; i < n; i++) {
-        const uint32_t v = pp[dim(pal[i], f) & 0xfff];
-        m->l.lut[0][i] = m->l.lut[2][i] = (uint8_t)v;
-        m->l.lut[1][i] = m->l.lut[3][i] = (uint8_t)(v >> 8);
+    const uint32_t p = y & 1, ver = pal_ver;
+    uint8_t *const le = m->l.lut[2 * p], *const lo = m->l.lut[2 * p + 1];
+    /* kept for the frame palette only: a line's own (ln->pal) may change in place */
+    if (ln->pal || !lkey[p].ok || lkey[p].pal != pal || lkey[p].f != f || lkey[p].n != n || lkey[p].ver != ver) {
+        const uint16_t *pp = m->t.pair[p];
+        for (uint32_t i = 0; i < n; i++) {
+            const uint32_t v = pp[dim(pal[i], f) & 0xfff];
+            le[i] = (uint8_t)v;
+            lo[i] = (uint8_t)(v >> 8);
+        }
+        lkey[p].pal = pal, lkey[p].f = f, lkey[p].n = n, lkey[p].ver = ver, lkey[p].ok = !ln->pal;
     }
+    /* the columns swapped every other pair of lines (pair_swap) */
+    const bool sw = pair_swap(y) != 0;
+    lsel[0] = lsel[2] = sw ? lo : le;
+    lsel[1] = lsel[3] = sw ? le : lo;
 }
 
 /* source pixel s of the line: a colour (direct) or an index (palette) */
@@ -475,11 +511,22 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
         if (cnt > avail) cnt = avail;
         if (palette) {
             const uint8_t *l0, *l1, *l2, *l3;
-            l0 = m->l.lut[(sx + 0) & 3]; l1 = m->l.lut[(sx + 1) & 3];
-            l2 = m->l.lut[(sx + 2) & 3]; l3 = m->l.lut[(sx + 3) & 3];
-            for (uint32_t i = 0; i < cnt; i++) {
-                const uint32_t ix = src_px(&ln, s + i);
-                d16[i] = (uint16_t)(i & 1 ? l2[ix] | l3[ix] << 8 : l0[ix] | l1[ix] << 8);
+            l0 = lsel[(sx + 0) & 3]; l1 = lsel[(sx + 1) & 3];
+            l2 = lsel[(sx + 2) & 3]; l3 = lsel[(sx + 3) & 3];
+            if (FMT(FRANK_PX_PAL8) && ln.fmt == FRANK_PX_PAL8) {   /* the common line: no format switch a pixel */
+                const uint8_t *src = (const uint8_t *)ln.px + s;
+                uint32_t i = 0;
+                for (; i + 1 < cnt; i += 2) {
+                    const uint32_t a = src[i], b = src[i + 1];
+                    d16[i] = (uint16_t)(l0[a] | l1[a] << 8);
+                    d16[i + 1] = (uint16_t)(l2[b] | l3[b] << 8);
+                }
+                if (i < cnt) d16[i] = (uint16_t)(l0[src[i]] | l1[src[i]] << 8);
+            } else {
+                for (uint32_t i = 0; i < cnt; i++) {
+                    const uint32_t ix = src_px(&ln, s + i);
+                    d16[i] = (uint16_t)(i & 1 ? l2[ix] | l3[ix] << 8 : l0[ix] | l1[ix] << 8);
+                }
             }
         } else if (!(FRANK_VGA_FORMATS & 0xc)) {
             /* no direct formats built */
@@ -501,7 +548,8 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
                     const uint16_t *g = m->t.q.gb[yy][ph], *r = m->t.q.r[yy][ph];
                     d16[i] = (uint16_t)(((g[a & 0xff] | r[a >> 8 & 15]) & 0x00ff) | ((g[b & 0xff] | r[b >> 8 & 15]) & 0xff00));
                 } else {
-                    d16[i] = (uint16_t)((pp[a & 0xfff] & 0x00ff) | (pp[b & 0xfff] & 0xff00));
+                    const uint32_t sw = pair_swap(y);
+                    d16[i] = (uint16_t)((pair_x(pp[a & 0xfff], sw) & 0x00ff) | (pair_x(pp[b & 0xfff], sw) & 0xff00));
                 }
             }
 #endif
@@ -516,10 +564,12 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
         } else if (FMT(FRANK_PX_RGB444) && ln.fmt == FRANK_PX_RGB444 && !(f & (FRANK_LINE_DIM | FRANK_LINE_DIM2))) {
             const uint16_t *pp = m->t.pair[y & 1];
             const uint16_t *src = (const uint16_t *)ln.px + s;
-            for (uint32_t i = 0; i < cnt; i++) d16[i] = pp[src[i] & 0xfff];
+            const uint32_t sw = pair_swap(y);
+            for (uint32_t i = 0; i < cnt; i++) d16[i] = (uint16_t)pair_x(pp[src[i] & 0xfff], sw);
         } else {
             const uint16_t *pp = m->t.pair[y & 1];
-            for (uint32_t i = 0; i < cnt; i++) d16[i] = pp[dim(src_px(&ln, s + i), f) & 0xfff];
+            const uint32_t sw = pair_swap(y);
+            for (uint32_t i = 0; i < cnt; i++) d16[i] = (uint16_t)pair_x(pp[dim(src_px(&ln, s + i), f) & 0xfff], sw);
         }
         if (cnt * 2 < n) fill_px(d, x0 + cnt * 2, n - cnt * 2, border8, borderw);
         return;
@@ -527,7 +577,7 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
     if (SC1 && !wide && xs == 1 && palette && !((x0 | sx | n) & 3)) {
         uint32_t *d32 = (uint32_t *)(d + x0);
         uint32_t cnt = n > avail ? avail & ~3u : n;
-        const uint8_t *l0 = m->l.lut[0], *l1 = m->l.lut[1], *l2 = m->l.lut[2], *l3 = m->l.lut[3];
+        const uint8_t *l0 = lsel[0], *l1 = lsel[1], *l2 = lsel[2], *l3 = lsel[3];
         if (FMT(FRANK_PX_PAL8) && ln.fmt == FRANK_PX_PAL8) {
             const uint8_t *src = (const uint8_t *)ln.px + s;
             for (uint32_t i = 0; i < cnt; i += 4)
@@ -572,10 +622,10 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
             const uint32_t x = sx + o;
             if (wide) {
                 uint32_t *d32 = (uint32_t *)(d + (x0 + o) * 4);
-                *d32 = palette ? (colour == FRANK_VGA_PWM ? m->l.lutw[v] : m->l.lut[x & 3][v] * 0x01010101u)
+                *d32 = palette ? (colour == FRANK_VGA_PWM ? m->l.lutw[v] : lsel[x & 3][v] * 0x01010101u)
                                : pinw(dim(v, f), x, y);
             } else {
-                d[x0 + o] = (uint8_t)(palette ? m->l.lut[x & 3][v] : pin8(dim(v, f), x, y));
+                d[x0 + o] = (uint8_t)(palette ? lsel[x & 3][v] : pin8(dim(v, f), x, y));
             }
         }
         s++;

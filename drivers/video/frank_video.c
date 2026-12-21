@@ -227,6 +227,7 @@ static void __not_in_flash_func(on_blank)(void) {
         uint32_t *d = (uint32_t *)pal12;
         const uint32_t *s = (const uint32_t *)pal12_next;
         for (int i = 0; i < 128; i++) d[i] = s[i];
+        vga_scan_palette_changed();
         pal_pending = false;
     }
     if (win_pending) {
@@ -277,6 +278,7 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
     }
     if (!started) {
         memcpy(pal12, pal12_next, sizeof pal12);
+        vga_scan_palette_changed();
         return;
     }
     pal_pending = true;

@@ -57,6 +57,8 @@ bool vga_scan_configure(const frank_timing_t *t);
 /* the picture: where it sits and what feeds it */
 void vga_scan_set_window(const frank_window_t *w);   /* now: in the blank hook or before start (flash) */
 void vga_scan_set_source(vga_scan_line_fn fn, const uint16_t *frame_pal12);
+/* the frame palette's contents changed (its lines' tables are kept until then) */
+void vga_scan_palette_changed(void);
 /* called in the interrupt on the first blanking line of each frame (palette,
  * window and vsync callback: frank_video.c's), and must be in SRAM */
 void vga_scan_set_blank_hook(void (*fn)(void));
