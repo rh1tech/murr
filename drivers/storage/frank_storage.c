@@ -61,6 +61,11 @@ static void cmd_sd(const char *args) {
     }
 }
 
+/* put's and get's file and buffer: one of them runs at a time (static, off
+ * the console's stack; shared, 600 bytes of SRAM less) */
+static FIL xfer_f;
+static uint8_t xfer_buf[512];
+
 /* "~C put PATH SIZE~", then SIZE bytes: a file to the card (its folders
  * made), "+" for each 512 bytes written, so a UART console without flow
  * control keeps up (`frank put`; frank-dev's, from frank-ecat's) */
@@ -82,13 +87,13 @@ static void cmd_put(const char *a) {
             f_mkdir(path);
             *p = '/';
         }
-    static FIL f;
-    if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+    FIL *const f = &xfer_f;
+    if (f_open(f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
         printf("PUT FAIL open %s\n", path);
         return;
     }
     printf("PUT READY %u\n", size);
-    static uint8_t buf[512];
+    uint8_t *const buf = xfer_buf;
     unsigned got = 0, n = 0;
     uint32_t sum = 0;
     bool ok = true;
@@ -101,9 +106,9 @@ static void cmd_put(const char *a) {
         buf[n++] = (uint8_t)c;
         sum = sum * 31 + (uint8_t)c;
         got++;
-        if (n == sizeof buf || got == size) {
+        if (n == sizeof xfer_buf || got == size) {
             UINT w;
-            if (f_write(&f, buf, n, &w) != FR_OK || w != n) {
+            if (f_write(f, buf, n, &w) != FR_OK || w != n) {
                 ok = false;
                 break;
             }
@@ -113,7 +118,7 @@ static void cmd_put(const char *a) {
             stdio_flush();
         }
     }
-    f_close(&f);
+    f_close(f);
     printf(ok ? "\nPUT OK %u %08lx\n" : "\nPUT FAIL at %u %08lx\n", got, (unsigned long)sum);
 }
 
@@ -121,17 +126,18 @@ static void cmd_put(const char *a) {
  * "GET size" and "GET END sum" (the sum as put's; tools/download.py) */
 static void cmd_get(const char *a) {
     while (*a == ' ') a++;
-    static FIL f;
-    if (f_open(&f, a, FA_READ) != FR_OK) {
+    FIL *const f = &xfer_f;
+    if (f_open(f, a, FA_READ) != FR_OK) {
         printf("GET FAIL open %s\n", a);
         return;
     }
-    printf("GET %lu\n", (unsigned long)f_size(&f));
-    static uint8_t buf[64];
+    printf("GET %lu\n", (unsigned long)f_size(f));
+    uint8_t *const buf = xfer_buf;
+    enum { LINE = 64 };   /* bytes a hex line */
     UINT n;
     uint32_t sum = 0;
-    while (f_read(&f, buf, sizeof buf, &n) == FR_OK && n) {
-        char line[2 * sizeof buf + 2];
+    while (f_read(f, buf, LINE, &n) == FR_OK && n) {
+        char line[2 * LINE + 2];
         for (UINT i = 0; i < n; i++) {
             static const char hx[] = "0123456789abcdef";
             line[2 * i] = hx[buf[i] >> 4], line[2 * i + 1] = hx[buf[i] & 15];
@@ -141,7 +147,7 @@ static void cmd_get(const char *a) {
         fputs(line, stdout);
         frank_watchdog_feed();
     }
-    f_close(&f);
+    f_close(f);
     printf("GET END %08lx\n", (unsigned long)sum);
 }
 
