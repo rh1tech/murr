@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/rh1tech/frank-firmware/main/schema/firmware.schema.json",
+  "schema": 1,
+  "slug": "{{NAME}}",
+  "name": "{{NAME}}",
+  "category": "game",
+  "authors": ["Mikhail Matveev"],
+  "text": {
+    "en": {
+      "excerpt": "{{DESCRIPTION}}",
+      "summary": "{{DESCRIPTION}}"
+    }
+  },
+  "screenshots": [],
+  "entries": [
+    { "id": "{{NAME}}", "title": "{{NAME}}", "description": "{{DESCRIPTION}}", "launcher": false }
+  ]
+}

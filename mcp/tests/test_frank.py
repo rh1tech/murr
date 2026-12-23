@@ -109,13 +109,16 @@ def test_docs_tools():
 
 
 def test_scaffold(tmp_path):
-    r = scaffold.new_firmware(str(tmp_path / "fw"), "frank-test-fw", ["NA", "z0"], "a test",
+    r = scaffold.new_firmware(str(tmp_path / "fw"), "frank-test-fw", ["NA", "z0"], 'a "test"',
                               features=["video"], sdk="local")
     d = Path(r["path"])
     cm = (d / "CMakeLists.txt").read_text()
     assert "frank_video" in cm and "{{" not in cm
     assert "frank_init(FW_NAME, FW_VERSION)" in (d / "src/main.c").read_text()
     assert (d / "frank-sdk").resolve() == SDK
+    fw = json.loads((d / "frank/firmware.json").read_text())
+    assert fw["slug"] == "frank-test-fw" and fw["text"]["en"]["excerpt"] == 'a "test"'
+    assert (d / ".github/workflows/frank-catalog.yml").exists()
     assert json.loads((d / ".mcp.json").read_text())["mcpServers"]["frank-dev"]
     for p in d.rglob("*"):
         if p.is_file() and "frank-sdk" not in p.parts and ".git" not in p.parts:

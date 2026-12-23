@@ -14,6 +14,9 @@ submodule (`--local` links this checkout instead, until frank-sdk is published),
   libraries (`video` → `frank_video`);
 - `src/main.c`: the matching example (`hello` or `video`), ready to grow;
 - `build.sh`, `flash.sh`, `release.sh` (every board into `release/`), `version.txt`;
+- `frank/firmware.json` and the `frank-catalog` check: name, texts and pictures for the
+  [firmware hub](https://github.com/rh1tech/frank-firmware). Fill it in, then register the
+  repo there once (its CONTRIBUTING.md); every GitHub release is listed by itself after that;
 - the no-AI-attribution hooks and CI check, `CLAUDE.md` with the house rules, `.mcp.json`
   with both MCP servers.
 

@@ -57,9 +57,9 @@ def new_firmware(path: str, name: str, boards: list[str], description: str = "",
         "{{YEAR}}": str(datetime.date.today().year),
     }
 
-    def fill(text: str) -> str:
+    def fill(text: str, in_json: bool = False) -> str:
         for k, v in subst.items():
-            text = text.replace(k, v)
+            text = text.replace(k, json.dumps(v, ensure_ascii=False)[1:-1] if in_json else v)
         return text
 
     dest.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ def new_firmware(path: str, name: str, boards: list[str], description: str = "",
         rel = src.relative_to(TEMPLATE)
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(fill(src.read_text()))
+        out.write_text(fill(src.read_text(), src.suffix == ".json"))
         out.chmod(src.stat().st_mode)
         written.append(str(rel))
     # the main program: the matching example, renamed
