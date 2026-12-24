@@ -206,7 +206,13 @@ void __attribute__((noreturn)) __wrap_panic(const char *fmt, ...) {
     crash_end(&c, 100);
 }
 
-void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
+/* A firmware's own look at a fault first (weak): true when it dealt with it and
+ * the exception returns to the frame's PC (frank-react ends the native program
+ * that faulted, not the board). */
+bool frank_fault_hook(uint32_t *frame, uint32_t exc_return) __attribute__((weak));
+
+void __attribute__((used)) frank_hardfault_c(uint32_t *frame, uint32_t exc_return) {
+    if (frank_fault_hook && frank_fault_hook(frame, exc_return)) return;
     crash_info[0] = CRASH_HARDFAULT;
     crash_info[1] = frame[6];                         /* PC */
     crash_info[2] = frame[5];                         /* LR */
@@ -250,8 +256,9 @@ void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
     "mrs r0, psp\n" \
     "b 2f\n" \
     "1: mrs r0, msp\n" \
-    "2: ldr r1, =" #handler "\n" \
-    "bx r1\n" \
+    "2: mov r1, lr\n" \
+    "ldr r2, =" #handler "\n" \
+    "bx r2\n" \
     ".ltorg\n"
 #else
 #define FRANK_EXCEPTION_FRAME(handler) \
@@ -259,6 +266,7 @@ void __attribute__((used)) frank_hardfault_c(uint32_t *frame) {
     "ite eq\n" \
     "mrseq r0, msp\n" \
     "mrsne r0, psp\n" \
+    "mov r1, lr\n" \
     "b " #handler "\n"
 #endif
 

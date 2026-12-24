@@ -132,6 +132,10 @@ typedef struct {
     const char *message;        /* a panic's, formatted; NULL for a fault */
 } frank_crash_t;
 bool frank_crash_screen(const frank_crash_t *c, int seconds_left);
+/* Before all that, a firmware's own fault hook, when it defines one: the
+ * stacked frame (r0-r3, r12, lr, pc, xpsr) and EXC_RETURN. true: dealt with,
+ * the exception returns (to the frame's PC, which the hook may have changed). */
+bool frank_fault_hook(uint32_t *frame, uint32_t exc_return);
 
 /* ---- core 1 ---- */
 
