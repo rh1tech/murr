@@ -79,7 +79,16 @@
 #define SC2    (FRANK_VGA_SCALES & 2)
 #define SC_GEN (FRANK_VGA_SCALES & 0x1c)   /* x3, x4, x1.5: the generic loop */
 
-uint32_t vga_scan_formats(void) { return FRANK_VGA_FORMATS & 0xf; }
+/* FRANK_VIDEO_PAIRS=1 (frank-dos): a scanout of its own instead, narrow (PIO)
+ * only: 320 PAL8 pixels a line, each index two output pixels of two colours
+ * (vga_scan_set_pairs), one table lookup a pair. No table by 0x0RGB (16 KB):
+ * the pairs' pin bytes are made on the blanking lines. 2x2 dither, Checker
+ * or Solid; any other line shows as border. */
+#ifndef FRANK_VIDEO_PAIRS
+#define FRANK_VIDEO_PAIRS 0
+#endif
+
+uint32_t vga_scan_formats(void) { return FRANK_VIDEO_PAIRS ? 1u << FRANK_PX_PAL8 : FRANK_VGA_FORMATS & 0xf; }
 
 #define BIT_HS 0x40u
 #define BIT_VS 0x80u
@@ -91,6 +100,13 @@ uint32_t vga_scan_formats(void) { return FRANK_VGA_FORMATS & 0xf; }
  * entry window first, which lies idle while VGA has the pins. */
 void *__attribute__((weak)) frank_video_vga_alloc(uint32_t size) { return frank_sram_malloc(size); }
 
+#if FRANK_VIDEO_PAIRS
+#define PAIR_LINES 16u                   /* entries made on one blanking line */
+typedef struct {
+    uint16_t pair[4][256];               /* [line mod 4][index] -> left | right pin byte << 8 */
+    uint8_t tmpl[];
+} mem_t;
+#else
 typedef struct {
     union {
         uint16_t pair[2][4096];          /* 2x2 modes: [line parity][0x0RGB] -> even | odd column << 8 */
@@ -106,6 +122,7 @@ typedef struct {
     } l;
     uint8_t tmpl[];                      /* 4 x cap pixels: blank, vsync, picture A, B */
 } mem_t;
+#endif
 
 static mem_t *m;
 static uint32_t cap;                     /* pixels a template holds */
@@ -140,15 +157,21 @@ static const uint16_t *frame_pal;
  * which took a third of the line interrupt (frank-idtech1's prefetch on
  * core 1 starved: black rows); the other modes build lut[0..3] each line.
  * pal_ver moves whenever the frame palette or the tables change. */
+#if !FRANK_VIDEO_PAIRS
 static const uint8_t *lsel[4];
+#endif
 static volatile uint32_t pal_ver;
+#if !FRANK_VIDEO_PAIRS
 static struct { const uint16_t *pal; uint32_t f, n, ver; bool ok; } lkey[2];
+#endif
 void vga_scan_palette_changed(void) { pal_ver++; }
+#if !FRANK_VIDEO_PAIRS
 static inline void lsel_own(void) {
     lkey[0].ok = lkey[1].ok = false;
     for (int c = 0; c < 4; c++) lsel[c] = m->l.lut[c];
 }
-#if FRANK_VIDEO_MASK
+#endif
+#if FRANK_VIDEO_MASK && !FRANK_VIDEO_PAIRS
 static const uint32_t *volatile cmix;    /* the colour mix, or NULL */
 bool vga_scan_set_colour_mix(const uint32_t *mix) {
     cmix = mix;
@@ -162,16 +185,22 @@ static void (*blank_hook)(void);
 static inline uint32_t px_bytes(void) { return wide ? 4u : 1u; }
 
 /* ---- colour tables ---- */
+#if !FRANK_VIDEO_PAIRS
 static const uint8_t M2[2][2] = {{0, 2}, {3, 1}};
+#endif
 /* The 2x2's columns swap every other pair of lines. Its 1/4 and 3/4 mixes
  * have their one odd pixel in one column of the two: a doubled 320-wide
  * picture (each source pixel one 2x2 cell) showed it as a black line in
  * every pixel's left column, down the whole screen (frank-idtech1's Doom,
  * frank-build's Duke on M2's PIO VGA). Swapped by source row, the odd pixel
  * goes left and right in turn: no column of its own. */
+#if !FRANK_VIDEO_PAIRS
 static inline uint32_t __not_in_flash_func(pair_swap)(uint32_t y) { return (y >> 1 & 1) * 8u; }
 static inline uint32_t __not_in_flash_func(pair_x)(uint32_t v, uint32_t sw) { return (v >> sw | v << sw) & 0xffffu; }
+#endif
+#if !FRANK_VIDEO_PAIRS
 static const uint8_t M4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+#endif
 /* a 4-bit channel as the code below it and how many of the matrix's positions
  * take the code above (of 4 in 2x2, of 16 in 4x4), the mix's light nearest */
 static uint8_t lv_lo[16], lv_n[16];
@@ -202,6 +231,59 @@ static inline uint8_t solid8(uint32_t c) {   /* the nearest code of each channel
     return (uint8_t)(idle | ((r * 3 + 7) / 15) << 4 | ((g * 3 + 7) / 15) << 2 | (b * 3 + 7) / 15);
 }
 
+#if FRANK_VIDEO_PAIRS
+/* a 4-bit channel's code by the matrix's threshold: SRAM, the line interrupt
+ * reads it */
+static uint8_t lv_code[4][16];
+static const uint16_t *pairs_a, *pairs_b;   /* 256 0x0RGB each, the firmware's */
+static uint32_t pairs_ver, pairs_at = 256;  /* the version being made, its next entry */
+
+/* entries [from, to) on the four lines; the thresholds' columns swap every
+ * other pair of lines (the 2x2's note above), the pair's colours never */
+static void __not_in_flash_func(pairs_make)(uint32_t from, uint32_t to) {
+    for (uint32_t y = 0; y < 4; y++) {
+        /* M2 by row and column: 0 2 / 3 1 */
+        const uint32_t e = y & 1 ? 3u : 0u, o = y & 1 ? 1u : 2u;
+        const uint8_t *c0 = lv_code[y & 2 ? o : e], *c1 = lv_code[y & 2 ? e : o];
+        uint16_t *d = m->pair[y];
+        for (uint32_t i = from; i < to; i++) {
+            const uint32_t a = pairs_a[i], b = pairs_b[i];
+            const uint32_t l = idle | (uint32_t)c0[a >> 8 & 15] << 4 | (uint32_t)c0[a >> 4 & 15] << 2 | c0[a & 15];
+            const uint32_t r = idle | (uint32_t)c1[b >> 8 & 15] << 4 | (uint32_t)c1[b >> 4 & 15] << 2 | c1[b & 15];
+            d[i] = (uint16_t)(l | r << 8);
+        }
+    }
+}
+/* on a blanking line: a changed table, PAIR_LINES entries; begun only where
+ * the lines left are enough to end it */
+static void __not_in_flash_func(pairs_step)(uint32_t left) {
+    if (!pairs_a) return;
+    if (pairs_ver != pal_ver) {
+        if (left < 256 / PAIR_LINES + 4) return;
+        pairs_ver = pal_ver;
+        pairs_at = 0;
+    }
+    if (pairs_at >= 256) return;
+    pairs_make(pairs_at, pairs_at + PAIR_LINES);
+    pairs_at += PAIR_LINES;
+}
+static void build_tables(void) {
+    channel_levels(colour);
+    for (int th = 0; th < 4; th++)
+        for (int v = 0; v < 16; v++) lv_code[th][v] = chan(v, th);
+    pal_ver++;
+    if (!running && pairs_a) {
+        pairs_ver = pal_ver;
+        pairs_at = 256;
+        pairs_make(0, 256);
+    }
+}
+void vga_scan_set_pairs(const uint16_t *a, const uint16_t *b) {
+    pairs_a = a;
+    pairs_b = b;
+    pal_ver++;
+}
+#else
 static void build_pwm(void) {
     vga_pwm_tab_t *tab = malloc(sizeof *tab);   /* 1 KB while it builds */
     if (!tab) return;
@@ -273,6 +355,8 @@ static inline uint32_t __not_in_flash_func(pinw)(uint32_t c, uint32_t x, uint32_
     return pin8(c, x, y) * 0x01010101u;
 }
 
+#endif   /* !FRANK_VIDEO_PAIRS */
+
 /* ---- the templates ---- */
 static inline uint8_t *__not_in_flash_func(tpl)(int t) { return m->tmpl + (size_t)t * cap * px_bytes(); }
 
@@ -295,7 +379,11 @@ static void __not_in_flash_func(fill_px)(uint8_t *d, uint32_t from, uint32_t n, 
 static void border_colour(void) {
     const uint32_t c = win.border & 0xfff;
     border8 = c ? solid8(c) : idle;
+#if FRANK_VIDEO_PAIRS
+    borderw = border8 * 0x01010101u;
+#else
     borderw = colour == FRANK_VGA_PWM && c ? m->t.pwm[c] : border8 * 0x01010101u;
+#endif
 }
 
 /* the syncs: hsync first in each line ([0, h_sync) the pulse, then the back
@@ -322,6 +410,37 @@ static void frame_templates(void) {
 }
 
 /* ---- a line into a template ---- */
+#if FRANK_VIDEO_PAIRS
+static void __attribute__((optimize("O2"))) __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
+    const frank_window_t *w = &win;
+    const uint32_t n = (uint32_t)w->w, x0 = pic_at + (uint32_t)w->x;
+    frank_line_t ln;
+    ln.px = NULL;
+    ln.pal = ln.pal_odd = NULL;
+    ln.w = 0;
+    ln.fmt = FRANK_PX_PAL8;
+    ln.xscale = 2;
+    ln.flags = 0;
+    ln.pal_n = 0;
+    ln.mask = 0;
+    if ((int)y >= w->y && (int)y < w->y + w->h && line_fn) {
+        const uint32_t rel = y - (uint32_t)w->y, ys = w->yscale;
+        line_fn((uint32_t)w->src_y + rel / ys, rel % ys, &ln);
+    }
+    if (!ln.px || !ln.w || ln.fmt != FRANK_PX_PAL8 || ln.xscale != 2 || (x0 & 3) || w->src_x) {
+        fill_px(d, x0, n, border8, borderw);
+        return;
+    }
+    const uint32_t cnt = (n / 2 < ln.w ? n / 2 : ln.w) & ~3u;
+    const uint16_t *t = m->pair[y & 3];
+    const uint8_t *s = (const uint8_t *)ln.px, *const end = s + cnt;
+    for (uint32_t *o = (uint32_t *)(d + x0); s < end; s += 4, o += 2) {
+        o[0] = t[s[0]] | (uint32_t)t[s[1]] << 16;
+        o[1] = t[s[2]] | (uint32_t)t[s[3]] << 16;
+    }
+    if (cnt * 2 < n) fill_px(d, x0 + cnt * 2, n - cnt * 2, border8, borderw);
+}
+#else
 static const uint8_t dim34[16] = {0, 1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 8, 9, 10, 11, 11};
 static inline uint32_t __not_in_flash_func(dim)(uint32_t c, uint32_t flags) {
     if (!(flags & (FRANK_LINE_DIM | FRANK_LINE_DIM2))) return c;
@@ -635,6 +754,8 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
     if (o < n) fill_px(d, x0 + o, n - o, border8, borderw);
 }
 
+#endif   /* !FRANK_VIDEO_PAIRS */
+
 /* ---- the interrupt: one a line ---- */
 static void __not_in_flash_func(irq_body)(void) {
     dma_hw->ints0 = 1u << dma_ctrl;
@@ -651,6 +772,9 @@ static void __not_in_flash_func(irq_body)(void) {
         render(tpl(t), next);
     } else {
         t = next >= vs_first && next <= vs_last ? 1 : 0;
+#if FRANK_VIDEO_PAIRS
+        pairs_step(v_total - next);
+#endif
     }
     dma_channel_set_read_addr((uint)dma_ctrl, &tmpl_ptr[t], false);
     /* the next line has begun already: one more and an interrupt is lost, the
@@ -719,6 +843,7 @@ bool vga_scan_init(int tr, PIO p, unsigned base_pin) {
 #if PICO_RP2040
     if (tr == VGA_SCAN_HSTX) return false;
 #else
+    if (tr == VGA_SCAN_HSTX && FRANK_VIDEO_PAIRS) return false;   /* narrow pixels only */
     if (tr == VGA_SCAN_HSTX && base_pin != 12) return false;   /* the serializer's bits are GPIO 12-19 */
 #endif
     if (tr == VGA_SCAN_HSTX) colour = FRANK_VGA_SCAN_PWM ? FRANK_VGA_PWM : FRANK_VGA_DITHER;
@@ -733,6 +858,7 @@ int vga_scan_transport(void) { return transport; }
 bool vga_scan_set_colour(int mode) {
     if (mode < FRANK_VGA_SOLID || mode > FRANK_VGA_PWM) return false;
     if (mode == FRANK_VGA_PWM && !FRANK_VGA_SCAN_PWM) return false;   /* not built */
+    if (FRANK_VIDEO_PAIRS && (mode == FRANK_VGA_PWM || mode == FRANK_VGA_DITHER4)) return false;
     if (mode == colour) return true;
     const bool want_wide = transport == VGA_SCAN_HSTX || mode == FRANK_VGA_PWM;
     if (m && want_wide != wide) return false;   /* the templates' width is taken */
@@ -749,11 +875,13 @@ void vga_scan_set_pwm_phase(int n) {
     n &= 3;
     if (n == pwm_phase) return;
     pwm_phase = n;
+#if !FRANK_VIDEO_PAIRS
     if (m && colour == FRANK_VGA_PWM) {
         build_pwm();
         border_colour();
         frame_templates();
     }
+#endif
 }
 int vga_scan_pwm_k(void) { return colour == FRANK_VGA_PWM ? pwm_k : 0; }
 
@@ -772,7 +900,7 @@ static bool take_memory(uint32_t ht) {
     /* none yet, or a longer line than the boot row's: a new block (the old
      * one is left: it may be another driver's window); refused when none */
     const bool w = transport == VGA_SCAN_HSTX || colour == FRANK_VGA_PWM;
-    const uint32_t c = ht > LINE_STD ? ht : LINE_STD;
+    const uint32_t c = ht > LINE_STD || FRANK_VIDEO_PAIRS ? ht : LINE_STD;   /* (pairs: SRAM is short) */
     const uint32_t size = (uint32_t)sizeof(mem_t) + 4u * c * (w ? 4u : 1u);
     mem_t *nm = frank_video_vga_alloc(size);
     if (!nm && !m && w && transport == VGA_SCAN_PIO) {
@@ -907,6 +1035,13 @@ void vga_scan_start(void) {
     /* line 0 and line 1 ready before the first word goes out; the count
      * resumes at a frame's top (frank_video_lines: a multiple of the frame
      * is the picture's first line) */
+#if FRANK_VIDEO_PAIRS
+    if (pairs_a && pairs_ver != pal_ver) {   /* set before the start */
+        pairs_ver = pal_ver;
+        pairs_at = 256;
+        pairs_make(0, 256);
+    }
+#endif
     line = 0;
     lines = (lines + v_total - 1) / v_total * v_total;
     render(tpl(2), 0);

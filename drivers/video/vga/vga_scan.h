@@ -59,6 +59,10 @@ void vga_scan_set_window(const frank_window_t *w);   /* now: in the blank hook o
 void vga_scan_set_source(vga_scan_line_fn fn, const uint16_t *frame_pal12);
 /* the frame palette's contents changed (its lines' tables are kept until then) */
 void vga_scan_palette_changed(void);
+/* FRANK_VIDEO_PAIRS=1: index i shows a[i] then b[i] (0x0RGB, 256 each, the
+ * caller's memory in SRAM, read on the blanking lines); after a change of
+ * their contents vga_scan_palette_changed() */
+void vga_scan_set_pairs(const uint16_t *a, const uint16_t *b);
 /* called in the interrupt on the first blanking line of each frame (palette,
  * window and vsync callback: frank_video.c's), and must be in SRAM */
 void vga_scan_set_blank_hook(void (*fn)(void));

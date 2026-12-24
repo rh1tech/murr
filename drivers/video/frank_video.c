@@ -223,7 +223,7 @@ static void __not_in_flash_func(get_line)(uint32_t row, uint32_t sub, frank_line
 
 /* the first blanking line, in the line IRQ */
 static void __not_in_flash_func(on_blank)(void) {
-    if (pal_pending) {
+    if (pal_pending) {   /* (never with FRANK_VIDEO_PAIRS) */
         uint32_t *d = (uint32_t *)pal12;
         const uint32_t *s = (const uint32_t *)pal12_next;
         for (int i = 0; i < 128; i++) d[i] = s[i];
@@ -262,6 +262,9 @@ void frank_video_init(void) {
                        FRANK_VIDEO_VGA_BASE))
         panic("MURR video: no VGA on GPIO %d here", FRANK_VIDEO_VGA_BASE);
     vga_scan_set_source(get_line, pal12);
+#if FRANK_VIDEO_PAIRS
+    vga_scan_set_pairs(pal12, pal12_next);
+#endif
     vga_scan_set_blank_hook(on_blank);
     if (!vga_scan_configure(&cur_timing)) panic("MURR video: VGA cannot make %s here", frank_mode_name(cur_mode_id));
     vga_scan_set_window(&window);
@@ -269,6 +272,21 @@ void frank_video_init(void) {
 
 void frank_video_set_vsync_callback(void (*fn)(void)) { vsync_fn = fn; }
 
+#if FRANK_VIDEO_PAIRS
+/* the pairs' two colours in the frame palette's two copies: the scanout makes
+ * its table from them on the blanking lines; never waits (a table changed
+ * while it is read is mixed for a frame, then read again) */
+#define FRANK_VIDEO_HAS_PAIRS 1
+void frank_video_set_pairs(const uint8_t *rgb_a, const uint8_t *rgb_b, int stride) {
+    for (int i = 0; i < 256; i++) {
+        const uint8_t *a = rgb_a + i * stride, *b = rgb_b + i * stride;
+        pal12[i] = (uint16_t)((a[0] >> 4) << 8 | (a[1] >> 4) << 4 | (a[2] >> 4));
+        pal12_next[i] = (uint16_t)((b[0] >> 4) << 8 | (b[1] >> 4) << 4 | (b[2] >> 4));
+    }
+    vga_scan_palette_changed();
+}
+void frank_video_set_palette(const uint8_t *rgb, int stride) { frank_video_set_pairs(rgb, rgb, stride); }
+#else
 void frank_video_set_palette(const uint8_t *rgb, int stride) {
     const absolute_time_t until = make_timeout_time_ms(100);   /* a stopped output must not hang the caller */
     while (pal_pending && !time_reached(until)) tight_loop_contents();
@@ -283,6 +301,7 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
     }
     pal_pending = true;
 }
+#endif
 
 void frank_video_set_dvi(bool dvi) { (void)dvi; }
 void frank_video_start(void) {
@@ -292,11 +311,12 @@ void frank_video_start(void) {
 uint32_t frank_video_frame_count(void) { return vga_scan_frames; }
 const char *frank_video_backend(void) { return "vga"; }
 static bool backend_mode(int w, int h) {
-    if (!((w == FRANK_VIDEO_W && h == FRANK_VIDEO_H) || (w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H)))
-        return false;
-    frank_window_t ww;   /* the common mode's window: 640x480 at x1 or 320x240 at x2 */
+    const bool two = FRANK_VIDEO_PAIRS ? w == FRANK_VIDEO_PAIRS_W && h == FRANK_VIDEO_PAIRS_H
+                                       : w == FRANK_VIDEO_HIRES_W && h == FRANK_VIDEO_HIRES_H;   /* a pairs build has no 640x480 */
+    if (!two && !(w == FRANK_VIDEO_W && h == FRANK_VIDEO_H)) return false;
+    frank_window_t ww;   /* the common mode's window: 480 rows (640x480, pairs) or 320x240 at x2 */
     window_whole(&ww);
-    ww.yscale = (uint8_t)(w == FRANK_VIDEO_HIRES_W ? 1 : 2);
+    ww.yscale = (uint8_t)(two ? 1 : 2);
     set_window_now(&ww);
     return true;
 }
