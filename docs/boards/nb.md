@@ -64,4 +64,4 @@ Generated from [`boards/nb.yaml`](../../boards/nb.yaml) by `tools/gen_boards.py`
 
 Shared (a build uses one of each group): sd vs sd_spi_fallback
 
-Sources: rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx, unbuilt)
+Sources: rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx)

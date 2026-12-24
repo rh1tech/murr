@@ -39,4 +39,4 @@ Generated from [`boards/sb.yaml`](../../boards/sb.yaml) by `tools/gen_boards.py`
 | 24 | console.uart |
 | 25 | console.uart |
 
-Sources: rh1tech/frank hardware/frank_next2 (schematic and PCB, rev 2.xx, unbuilt)
+Sources: rh1tech/frank hardware/frank_next2 (schematic and PCB, rev 2.xx)

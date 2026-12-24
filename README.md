@@ -10,7 +10,7 @@ flash and check firmware on the bench.
 
 | Target | Board | Video | Sound | Input |
 |---|---|---|---|---|
-| `M2` | FRANK M2 / Murmulator 2.0 pinout (FRANK, PGA, MegaFRANK, miniFRANK) | HDMI (HSTX or PIO), VGA, composite | I2S, PWM, HDMI | USB, PS/2, NES |
+| `M2` | FRANK M2 / Murmulator 2.0 pinout (FRANK PGA, Oldskool, Mini; the older FRANK, MegaFRANK, miniFRANK) | HDMI (HSTX or PIO), VGA, composite | I2S, PWM, HDMI | USB, PS/2, NES |
 | `M1` | Murmulator 1.x + Pico 2 ("M1P2") | HDMI (PIO) | I2S, PWM, HDMI | USB, PS/2, NES |
 | `NA` + `SL` | FRANK Next rev A (1.xx), master + slave (`NX` before) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |
 | `NB` + `SB` | FRANK Next rev B (2.xx), master + slave (the slave's link is wired mirrored: drivers/link's reversed layout) | HDMI (HSTX) | TLV320 (I2S), HDMI | USB (hub) |

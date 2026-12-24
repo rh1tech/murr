@@ -1,5 +1,5 @@
 # FRANK Next rev B (2.xx): frank-test's run-time descriptor. From the
-# rh1tech/frank hardware/frank_next2 netlist; no board is built yet. Rev A is next.yaml.
+# rh1tech/frank hardware/frank_next2 netlist. Boards exist. Rev A is next.yaml.
 order: 16
 id: FRANK_BOARD_NEXT_B
 name: FRANK Next rev B

@@ -3023,7 +3023,7 @@
    ]
   ],
   "sources": [
-   "rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx, unbuilt)"
+   "rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx)"
   ],
   "tape_in": 44,
   "usb": {
@@ -4397,7 +4397,7 @@
   },
   "role": "slave",
   "sources": [
-   "rh1tech/frank hardware/frank_next2 (schematic and PCB, rev 2.xx, unbuilt)"
+   "rh1tech/frank hardware/frank_next2 (schematic and PCB, rev 2.xx)"
   ],
   "usb": {
    "native": "device"

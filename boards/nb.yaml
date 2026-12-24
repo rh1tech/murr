@@ -1,5 +1,5 @@
 # FRANK Next rev B (2.xx) — the master half. From the rh1tech/frank hardware/frank_next2
-# netlist; no board is built yet, so nothing here has run on hardware.
+# netlist. Boards exist.
 # Rev A is boards/na.yaml; the slave half is boards/sb.yaml.
 #
 # What changed on the master since rev A: GPIO0-42, 44-47 are the same nets.
@@ -16,7 +16,7 @@ mcu: rp2350b
 role: master
 pair: SB
 sources:
-  - rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx, unbuilt)
+  - rh1tech/frank hardware/frank_next2 (schematic, rev 2.xx)
 flash: {bytes: 16M, part: W25Q128JVPIQ}
 psram: {cs: 47, bytes: 8M, part: APS6404L}
 clocks:                 # rev A's: the same MCU, flash and PSRAM parts
