@@ -152,7 +152,7 @@ uint16_t frank_video_pal12[256], frank_video_pal12_next[256];
 #define pal12      frank_video_pal12
 #define pal12_next frank_video_pal12_next
 #else
-static uint16_t pal12[256], pal12_next[256];   /* the frame palette as 0x0RGB */
+static uint16_t __attribute__((unused)) pal12[256], pal12_next[256];   /* the frame palette as 0x0RGB */
 #endif
 static volatile bool pal_pending;
 static frank_window_t window_next;
@@ -1234,6 +1234,12 @@ bool frank_video_set_crt(int mode, int strength) {
  * are built once where the callback hands back the same line for each. */
 static bool builder;
 static volatile uint32_t build_max_us;   /* the longest line build (~C video~) */
+#if FRANK_VIDEO_NO_BUILDER
+/* (none in this build: the common path only, builder stays false) */
+static void fill_border(void) {}
+static void engage_builder(void) {}
+static bool be_colour_mix(const uint32_t *mix) { return mix == NULL; }
+#else
 static uint16_t border_line[LINE_W] __attribute__((aligned(4)));
 
 static void fill_border(void) {
@@ -1702,6 +1708,7 @@ static void engage_builder(void) {
 #endif
     psxv_set_line_callback(on_line_built);
 }
+#endif
 
 static void __not_in_flash_func(on_vsync)(void) {
     if (mode_want >= 0) {
@@ -1720,7 +1727,9 @@ static void __not_in_flash_func(on_vsync)(void) {
     if (pal_pending) {
         for (int i = 0; i < 256; i++) {
             ((volatile uint16_t *)pal16)[i] = pal16_next[i];
+#if !FRANK_VIDEO_NO_BUILDER
             ((volatile uint16_t *)pal12)[i] = pal12_next[i];
+#endif
         }
         pal_pending = false;
     }
@@ -1783,7 +1792,9 @@ void frank_video_set_palette(const uint8_t *rgb, int stride) {
 #if FRANK_VIDEO_HAS_CRT
         crt_rgb[i][0] = c[0], crt_rgb[i][1] = c[1], crt_rgb[i][2] = c[2];
 #endif
+#if !FRANK_VIDEO_NO_BUILDER
         pal12_next[i] = (uint16_t)((c[0] >> 4) << 8 | (c[1] >> 4) << 4 | (c[2] >> 4));    /* 0x0RGB */
+#endif
     }
     pal_pending = true;
 #if FRANK_VIDEO_HAS_CRT
@@ -1825,6 +1836,7 @@ static bool backend_mode(int w, int h) {
 #define BE_VB FRANK_VB_HSTX
 static bool be_set_timing(const frank_timing_t *m) {
     if (m->h_active > 2 * LINE_W) return false;
+    if (FRANK_VIDEO_NO_BUILDER && (m->h_active != 640 || m->v_active != 480)) return false;
     return psxv_set_timing(m);
 }
 static bool be_builder(void) { return builder; }
@@ -2441,11 +2453,13 @@ void frank_video_set_window(const frank_window_t *w) {
         window_whole(&whole);
         w = &whole;
     }
+    if (FRANK_VIDEO_NO_BUILDER && !be_builder()) return;   /* (HSTX without the builder) */
     be_engage();
     set_window_now(w);
 }
 uint32_t frank_video_formats(void) { return be_formats(); }
 bool frank_video_set_line_callback(frank_video_line_fn fn) {
+    if (FRANK_VIDEO_NO_BUILDER && !be_builder()) return false;   /* (HSTX without the builder) */
     line_fn = fn;
     be_engage();
     return true;

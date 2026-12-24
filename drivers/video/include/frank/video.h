@@ -294,6 +294,13 @@ enum {
 #ifndef FRANK_VIDEO_MASK
 #define FRANK_VIDEO_MASK 0
 #endif
+/* FRANK_VIDEO_NO_BUILDER=1 (a compile definition, HSTX): no line builder. The
+ * firmware keeps to the common 640x480 path (rows, hires, pairs); another
+ * row, a window and a line callback are refused. Its border line, 12-bit
+ * palette and line IRQ code stay out of SRAM (about 2.5 KB at 640). */
+#ifndef FRANK_VIDEO_NO_BUILDER
+#define FRANK_VIDEO_NO_BUILDER 0
+#endif
 
 /* The timing of mode m on back-end vb at clk_sys mhz (252, 378, 504, 540, 630);
  * false when that back-end cannot make it at that clock. HSTX: the pixel
