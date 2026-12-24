@@ -244,7 +244,11 @@ void __no_inline_not_in_flash_func(pio_usb_bus_send_token)(pio_port_t *pp,
   packet[2] = dat & 0xff;
   packet[3] = (crc << 3) | ((dat >> 8) & 0x1f);
 
-  uint8_t packet_encoded[sizeof(packet) * 2 * 7 / 6 + 2];
+  /* static, not on the stack: the DMA reads it, and the interrupted code's
+   * stack may be in PSRAM (frank-dos: the native DOS kernel's). A miss there
+   * held the DMA for microseconds, and PIO HDMI's, which has 160 ns of
+   * FIFO, ran dry: the signal lost several times in 10 s at the DOS prompt. */
+  static uint8_t packet_encoded[sizeof(packet) * 2 * 7 / 6 + 2];
   uint8_t encoded_len = pio_usb_ll_encode_tx_data(packet, sizeof(packet), packet_encoded);
 
   /* SOF uses pio_usb_bus_usb_transfer() directly. This path is only used for
