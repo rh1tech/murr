@@ -16,8 +16,10 @@ self-recovery, the grab/cap_audio scripts):
     `picotool load -v -x --ser`; a load that does not print OK fails.
     Only when the console never answers: the boot ROM's reboot to BOOTSEL over
     the debug probe (nothing is written over SWD).
-  - never the debug probe's UART as a console unless bench.yaml says so: on
-    the M2 and Next benches it is not wired to the board.
+  - an image with no USB console (a release build: the native port is the USB
+    host) is reached over the debug probe's UART: ~BOOT~, the commands, and its
+    boot log after a flash. The board's own USB console always comes first.
+  - debug(): where a board that answers nowhere is, over SWD (reads only, no halt).
 """
 
 from __future__ import annotations
@@ -93,6 +95,23 @@ def console_port(serial: str, wait: float = 0) -> str | None:
         time.sleep(0.5)
 
 
+def probe_taken(cfg: dict) -> str | None:
+    """the other board of bench.yaml that this board's probe is on now: one
+    probe moves between boards, and the one on USB (its console or BOOTSEL)
+    while ours is not is the one it is wired to"""
+    probe, ser = cfg.get("probe"), cfg.get("serial")
+    if not probe:
+        return None
+    others = {n: b["serial"] for n, b in config().get("boards", {}).items()
+              if b.get("probe") == probe and b.get("serial") and b["serial"] != ser}
+    if not others:
+        return None
+    up = {p["serial"] for p in serial_ports() if not p["probe"]}
+    if ser in up:
+        return None
+    return next((n for n, s in others.items() if s in up or in_bootsel(s)), None)
+
+
 def uart_port(cfg: dict) -> str | None:
     """the serial port of the board's debug probe (its UART bridge)"""
     probe = cfg.get("probe")
@@ -147,7 +166,9 @@ def status(wait: float = 0) -> dict:
             found[name] = {"serial": ser, "console": con,
                            "bootsel": bool(ser) and not con and in_bootsel(ser),
                            "probe": b.get("probe"),
-                           "probe_present": any(p["serial"] == b.get("probe") for p in ports) if b.get("probe") else None}
+                           "probe_present": any(p["serial"] == b.get("probe") for p in ports) if b.get("probe") else None,
+                           "uart": next((p["device"] for p in ports if b.get("probe") and p["probe"]
+                                         and p["serial"] == b["probe"]), None)}
         missing = [n for n, f in found.items()
                    if (f["serial"] and not f["console"] and not f["bootsel"]) or f["probe_present"] is False]
         if not missing or time.time() >= end:
@@ -167,11 +188,15 @@ def status(wait: float = 0) -> dict:
 def _console_port(board: str) -> str:
     cfg = board_cfg(board)
     ser = cfg["serial"]
-    port = uart_port(cfg) if cfg.get("console") == "uart" else console_port(ser, wait=10)
-    if not port and cfg.get("probe"):
+    uart = uart_port(cfg)
+    port = uart if cfg.get("console") == "uart" else console_port(ser, wait=3 if uart else 10)
+    if not port and uart:
         # no USB CDC (a release build, the native port switched to a hub, the
         # port in use as a host): the probe's UART, if the firmware keeps it
-        port = uart_port(cfg)
+        other = probe_taken(cfg)
+        if other:
+            raise BenchError(f"{board}: no USB console, and its probe is on {other} now")
+        port = uart
     if not port:
         raise BenchError(f"{board}: no console port for serial {ser}, and no probe UART "
                          "(in BOOTSEL? a HID build?)")
@@ -293,26 +318,135 @@ def get(board: str, remote: str, local: str) -> str:
 
 # ---------------------------------------------------------------- flash
 
-def swd_bootsel(probe: str) -> str:
-    """the boot ROM's reboot to BOOTSEL over SWD; writes nothing"""
-    r = run(["openocd", "-f", "interface/cmsis-dap.cfg", "-c", f"adapter serial {probe}",
-             "-c", "adapter speed 1000", "-f", "target/rp2350.cfg", "-c", "init", "-c", "halt",
-             "-c", "rp2xxx rom_api_call RB 0x0002 100 0 0", "-c", "exit"], timeout=40)
+BANNER = re.compile(r"==== .* ====")   # frank_init()'s first line on the console
+
+
+def _openocd(probe: str, cmds: list[str], timeout: float = 40) -> str:
+    args = ["openocd", "-f", "interface/cmsis-dap.cfg", "-c", f"adapter serial {probe}",
+            "-c", "adapter speed 1000", "-f", "target/rp2350.cfg"]
+    for c in cmds:
+        args += ["-c", c]
+    r = run(args, timeout=timeout)
     return r.stdout + r.stderr
 
 
+def _addr2line(elf: str, pc: int) -> str:
+    r = run(["arm-none-eabi-addr2line", "-f", "-s", "-e", elf, hex(pc)], timeout=20)
+    return " ".join(r.stdout.split())
+
+
+def debug(board: str, elf: str = "", samples: int = 20) -> dict:
+    """Where both cores are, over the probe's SWD, for a board that answers on
+    no console: the PC sampled `samples` times, the exception being served, the
+    fault registers, halted / asleep / locked up. Reads only: no core is halted
+    (a halt stops the picture, and wedged FRANK Next's master), nothing is
+    written. With the image's .elf the PCs get their functions and lines. RP2350."""
+    cfg = board_cfg(board)
+    if not cfg.get("probe"):
+        raise BenchError(f"{board}: no probe in {CONFIG}")
+    if elf and not Path(elf).is_file():
+        raise BenchError(f"no ELF {elf}")
+    other = probe_taken(cfg)
+    if other:
+        raise BenchError(f"{board}: its probe is on {other} now")
+    cmds = ["init"]
+    for n in (0, 1):
+        cmds += [f"targets rp2350.cm{n}", f"echo {{core {n}}}",
+                 "mdw 0xe000edf0", "mdw 0xe000ed04", "mdw 0xe000ed28 5"]   # DHCSR, ICSR, CFSR..BFAR
+        cmds += ["mdw 0xe000101c"] * samples                               # DWT_PCSR
+    out = _openocd(cfg["probe"], cmds + ["exit"])
+    if "cannot read IDR" in out:
+        raise BenchError(f"{board}: SWD does not answer (cannot read IDR). While the board still has a console "
+                         f"or is in BOOTSEL: frank swdwake {board}")
+    return parse_debug(out, elf)
+
+
+EXCEPTIONS = {0: "none", 2: "NMI", 3: "HardFault", 4: "MemManage", 5: "BusFault", 6: "UsageFault",
+              7: "SecureFault", 11: "SVCall", 14: "PendSV", 15: "SysTick"}
+
+
+def parse_debug(out: str, elf: str = "") -> dict:
+    cores = {}
+    for part in re.split(r"^core (?=[01]$)", out, flags=re.M)[1:]:
+        def words(addr):
+            return [[int(x, 16) for x in m.split()] for m in re.findall(rf"^0x{addr}: ((?:[0-9a-f]{{8}} ?)+)", part, re.M)]
+        dhcsr, icsr, fault = words("e000edf0"), words("e000ed04"), words("e000ed28")
+        if not (dhcsr and icsr and fault):
+            continue
+        d, exc = dhcsr[0][0], icsr[0][0] & 0x1FF
+        c = {"state": "locked up" if d & 1 << 19 else "halted" if d & 1 << 17 else "asleep" if d & 1 << 18 else "running",
+             "exception": EXCEPTIONS.get(exc, f"IRQ {exc - 16}")}
+        cfsr, hfsr, _, mmfar, bfar = fault[0]
+        if cfsr or hfsr:
+            c["fault"] = {"cfsr": f"0x{cfsr:08x}", "hfsr": f"0x{hfsr:08x}"}
+            if cfsr & 0x80:
+                c["fault"]["mmfar"] = f"0x{mmfar:08x}"
+            if cfsr & 0x8000:
+                c["fault"]["bfar"] = f"0x{bfar:08x}"
+        seen: dict[str, int] = {}
+        for (pc,) in words("e000101c"):
+            at = f"0x{pc:08x}"
+            if pc == 0xFFFFFFFF:
+                at = "no PC (asleep, halted or locked up)"
+            elif pc < 0x8000:
+                at += " boot ROM"
+            elif elf:
+                at = _addr2line(elf, pc)
+            seen[at] = seen.get(at, 0) + 1
+        c["pc"] = dict(sorted(seen.items(), key=lambda kv: -kv[1]))
+        cores[part[0]] = c
+    if not cores:
+        raise BenchError("no core read over SWD:\n" + out[-600:])
+    return {"cores": cores}
+
+
+def swd_wake(board: str) -> str:
+    """SWD answers "cannot read IDR" at every speed, the wiring good: a RAM-only
+    program (no flash written) wakes the chip's debug port from the inside
+    (SYSCFG DBGFORCE), then the board is back in BOOTSEL. It gets there by the
+    console, so not for a board that hangs. RP2350."""
+    from .paths import SDK
+    cfg = board_cfg(board)
+    if not cfg.get("probe"):
+        raise BenchError(f"{board}: no probe in {CONFIG}")
+    log = to_bootsel(board, allow_swd=False)
+    r = build(str(SDK / "tools" / "swd_wake"), cfg.get("target", board), str(Path.home() / ".cache" / "frank" / "swd-wake"))
+    if not r.get("uf2"):
+        raise BenchError("swd_wake did not build: " + "\n".join(r.get("errors", [])))
+    run(["picotool", "load", "-x", "--ser", cfg["serial"], r["uf2"]], timeout=60)
+    for _ in range(20):
+        time.sleep(1)
+        if in_bootsel(cfg["serial"]):
+            break
+    out = _openocd(cfg["probe"], ["init", "exit"])
+    m = re.search(r"DPIDR 0x[0-9a-f]+", out)
+    if not m:
+        raise BenchError("SWD still does not answer:\n" + out[-300:])
+    return "\n".join(log + [f"SWD answers ({m.group(0)}); the board is in BOOTSEL: flash it"])
+
+
+def swd_bootsel(probe: str) -> str:
+    """the boot ROM's reboot to BOOTSEL over SWD; writes nothing"""
+    return _openocd(probe, ["init", "halt", "rp2xxx rom_api_call RB 0x0002 100 0 0", "exit"])
+
+
 def to_bootsel(board: str, allow_swd: bool = True) -> list[str]:
-    """~BOOT~ on the console every 5 s for 40 s; the SWD boot ROM reboot only
-    if the console never answers. Returns the log; raises if BOOTSEL is not reached."""
+    """~BOOT~ on the console (USB, or without one the probe's UART) every 5 s
+    for 40 s; the SWD boot ROM reboot only if neither answers. Returns the log; raises if BOOTSEL is not reached."""
     import serial as pyserial
     b = board_cfg(board)
     ser = b["serial"]
     log = []
+    if in_bootsel(ser):
+        return log
+    other = probe_taken(b)   # then neither its UART nor its SWD is this board's
+    if other:
+        log.append(f"the probe is on {other} now: not used")
     end, last = time.time() + 40, 0.0
     while time.time() < end and not in_bootsel(ser):
         if time.time() - last >= 5:
             last = time.time()
-            port = console_port(ser)
+            port = console_port(ser) or (None if other else uart_port(b))
             if port:
                 try:
                     with pyserial.Serial(port, 115200, write_timeout=2) as s:
@@ -323,8 +457,8 @@ def to_bootsel(board: str, allow_swd: bool = True) -> list[str]:
                     log.append(f"{port}: {e}")
         time.sleep(1)
     if not in_bootsel(ser):
-        if not (allow_swd and b.get("probe")):
-            raise BenchError(f"{board} did not reach BOOTSEL and no probe is configured\n" + "\n".join(log))
+        if not (allow_swd and b.get("probe")) or other:
+            raise BenchError(f"{board} did not reach BOOTSEL and there is no probe to use\n" + "\n".join(log))
         log.append("no answer on the console: boot ROM reboot to BOOTSEL over SWD")
         log.append(swd_bootsel(b["probe"]).strip()[-300:])
         for _ in range(20):
@@ -336,20 +470,56 @@ def to_bootsel(board: str, allow_swd: bool = True) -> list[str]:
     return log
 
 
+def _wait_console(ser: str, uart, seconds: float = 30) -> tuple[str | None, str]:
+    """after a load: the USB console's port, or None and what the image said on
+    the probe's UART (`uart`, open since before the load), up to 5 s after its banner"""
+    end, said, text = time.time() + seconds, None, b""
+    while time.time() < end:
+        port = console_port(ser)
+        if port:
+            return port, ""
+        if uart:
+            text += uart.read(4096)
+            if said is None and BANNER.search(text.decode("utf-8", "replace")):
+                said = time.time()
+            if said and time.time() - said > 5:
+                break
+        time.sleep(0.1)
+    return None, text.decode("utf-8", "replace") if said else ""
+
+
 def flash(board: str, uf2: str, allow_swd: bool = True) -> str:
+    import serial as pyserial
     uf2p = Path(uf2)
     if not uf2p.is_file():
         raise BenchError(f"no image {uf2}")
-    ser = board_cfg(board)["serial"]
+    cfg = board_cfg(board)
+    ser = cfg["serial"]
     log = to_bootsel(board, allow_swd)
-    r = run(["picotool", "load", "-v", "-x", "--ser", ser, str(uf2p)], timeout=300)
-    out = (r.stdout + r.stderr).replace("\r", "\n")
-    if not re.search(r"^\s*OK", out, re.M) or re.search(r"FAILED|ERROR", out):
-        raise BenchError("the flash does not hold the image (if the readback is noisy, "
-                         "run psram_unstick first):\n" + out[-800:])
-    log.append(f"flashed and verified {uf2p.name}")
-    port = console_port(ser, wait=30)
-    log.append(f"console back on {port}" if port else "no console port after 30 s (HID build, or it hangs)")
+    upath, uart = uart_port(cfg), None
+    if upath:   # open before the load: the boot log starts as soon as it ends
+        try:
+            uart = pyserial.Serial(upath, 115200, timeout=0)
+        except (pyserial.SerialException, OSError) as e:
+            log.append(f"the probe's UART is not free: {e}")
+    try:
+        r = run(["picotool", "load", "-v", "-x", "--ser", ser, str(uf2p)], timeout=300)
+        out = (r.stdout + r.stderr).replace("\r", "\n")
+        if not re.search(r"^\s*OK", out, re.M) or re.search(r"FAILED|ERROR", out):
+            raise BenchError("the flash does not hold the image (if the readback is noisy, "
+                             "run psram_unstick first):\n" + out[-800:])
+        log.append(f"flashed and verified {uf2p.name}")
+        port, said = _wait_console(ser, uart)
+    finally:
+        if uart:
+            uart.close()
+    if port:
+        log.append(f"console back on {port}")
+    elif said:
+        log.append(f"no USB console: it answers on the probe's UART, {upath}\n{said.strip()}")
+    else:
+        log.append("no console after 30 s, on USB" + (" or the probe's UART" if uart else "")
+                   + (f": it may hang (frank debug {board} ELF shows where)" if cfg.get("probe") else ": a HID build, or it hangs"))
     return "\n".join(log)
 
 

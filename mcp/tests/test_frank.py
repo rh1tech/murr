@@ -197,6 +197,60 @@ def test_console_falls_back_to_the_probe_uart(monkeypatch):
     assert bench.console_port("BOARD") is None and bench.uart_port(cfg) == "/dev/probe-uart"
 
 
+def _bench(monkeypatch, ports, boards):
+    from frank_mcp import bench
+    monkeypatch.setattr(bench, "serial_ports", lambda: ports)
+    monkeypatch.setattr(bench, "config", lambda: {"boards": boards})
+    monkeypatch.setattr(bench, "in_bootsel", lambda s: False)
+    monkeypatch.setattr(bench.time, "sleep", lambda s: None)
+    return bench
+
+
+def test_probe_on_another_board_is_not_used(monkeypatch):
+    ports = [{"device": "/dev/cdc-b", "serial": "B", "probe": False},
+             {"device": "/dev/uart", "serial": "PROBE", "probe": True}]
+    boards = {"A": {"serial": "A", "probe": "PROBE"}, "B": {"serial": "B", "probe": "PROBE"}}
+    bench = _bench(monkeypatch, ports, boards)
+    monkeypatch.setattr(bench, "console_port", lambda s, wait=0: "/dev/cdc-b" if s == "B" and len(ports) > 1 else None)
+    assert bench.probe_taken(boards["A"]) == "B" and bench.probe_taken(boards["B"]) is None
+    with pytest.raises(bench.BenchError, match="probe is on B"):
+        bench._console_port("A")
+    with pytest.raises(bench.BenchError, match="probe is on B"):
+        bench.debug("A")
+    ports.pop(0)   # B gone from USB (a release image, say): the UART is all there is
+    assert bench._console_port("B") == "/dev/uart"
+
+
+def test_wait_console_reports_the_uart_boot_log(monkeypatch):
+    bench = _bench(monkeypatch, [], {})
+    clock = iter(range(1000))
+    monkeypatch.setattr(bench.time, "time", lambda: next(clock))
+
+    class Uart:
+        said = [b"\r\n==== fw 1.0 on M2 (UART con", b"sole) ====\r\nboot: ok\r\n"]
+
+        def read(self, n):
+            return self.said.pop(0) if self.said else b""
+    port, text = bench._wait_console("A", Uart())
+    assert port is None and "boot: ok" in text
+    assert bench._wait_console("A", None) == (None, "")
+
+
+def test_parse_debug():
+    from frank_mcp import bench
+    out = ("core 0\n0xe000edf0: 01100001 \n0xe000ed04: 00000003 \n"
+           "0xe000ed28: 00008200 40000000 00000000 e000ed34 11000000 \n"
+           "0xe000101c: 10001234 \n0xe000101c: 10001234 \n0xe000101c: 00000088 \n"
+           "core 1\n0xe000edf0: 01140001 \n0xe000ed04: 00000000 \n"
+           "0xe000ed28: 00000000 00000000 00000000 00000000 00000000 \n0xe000101c: ffffffff \n")
+    c = bench.parse_debug(out)["cores"]
+    assert c["0"]["exception"] == "HardFault" and c["0"]["fault"]["bfar"] == "0x11000000"
+    assert c["0"]["pc"] == {"0x10001234": 2, "0x00000088 boot ROM": 1} and c["0"]["state"] == "running"
+    assert c["1"]["state"] == "asleep" and "fault" not in c["1"]
+    with pytest.raises(bench.BenchError):
+        bench.parse_debug("Error: unable to connect")
+
+
 def test_scaffold_full_features(tmp_path):
     r = scaffold.new_firmware(str(tmp_path / "fw"), "fw-full", ["M2", "NA"], features=["video", "audio", "storage", "input"], sdk="local")
     d = Path(r["path"])

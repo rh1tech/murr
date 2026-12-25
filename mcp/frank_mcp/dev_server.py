@@ -57,8 +57,25 @@ def check(elf: str, irq_roots: list[str] | None = None) -> dict:
 @server.tool()
 def flash(board: str, uf2: str, allow_swd: bool = True) -> str | dict:
     """Flash a .uf2: ~BOOT~ over the console, picotool load -v -x by serial, verify.
-    SWD (boot ROM reboot, nothing written) only if the console never answers."""
+    SWD (boot ROM reboot, nothing written) only if the console never answers. A release
+    image (the native USB is the host) answers on the debug probe's UART: its boot log is
+    returned, and `console` / `command` reach it there."""
     return _guard(bench.flash, board, uf2, allow_swd)
+
+
+@server.tool()
+def debug(board: str, elf: str = "") -> dict:
+    """Where both cores of a hung board are, over the debug probe's SWD: PC samples (function and
+    line, given the image's .elf), exception, fault registers. For a board that answers on no
+    console. Reads only: nothing is halted or written."""
+    return _guard(bench.debug, board, elf)
+
+
+@server.tool()
+def swd_wake(board: str) -> str | dict:
+    """SWD says "cannot read IDR" at every speed: wake the chip's debug port with a RAM-only program
+    (no flash written). Needs a working console or BOOTSEL; leaves the board in BOOTSEL."""
+    return _guard(bench.swd_wake, board)
 
 
 @server.tool()

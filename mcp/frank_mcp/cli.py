@@ -3,6 +3,8 @@
   frank status                 boards, probes, capture devices
   frank flash BOARD IMAGE      ~BOOT~ + picotool load -v -x + verify
   frank cmd BOARD 'clocks'     one ~C command, up to its OK line
+  frank debug BOARD [ELF]      where both cores are, over the probe's SWD (a board that hangs)
+  frank swdwake BOARD          SWD silent on a good wire: wake the debug port (RAM only), BOOTSEL
   frank unstick BOARD          release a stuck PSRAM (RAM-only program), back to BOOTSEL
   frank console BOARD [SECS] [SEND...]
   frank put BOARD LOCAL /PATH  a file to the board's card (~C put~)
@@ -33,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(bench.status(float(rest[0]) if rest else 0), indent=1))
         elif cmd == "flash":
             print(bench.flash(rest[0], rest[1]))
+        elif cmd == "debug":
+            print(json.dumps(bench.debug(rest[0], rest[1] if len(rest) > 1 else ""), indent=1))
+        elif cmd == "swdwake":
+            print(bench.swd_wake(rest[0]))
         elif cmd == "unstick":
             print(bench.psram_unstick(rest[0]))
         elif cmd == "cmd":

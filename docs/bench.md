@@ -18,12 +18,13 @@ plugs). The serial is the firmware's own (its USB CDC console, and the same in B
 
 `frank flash NA build-na/na_fw.uf2` (or `./flash.sh NX` in a firmware repo):
 
-1. `~BOOT~` on the board's USB CDC console, again every 5 s for 40 s (a firmware still
-   booting reads its console late);
+1. `~BOOT~` on the board's USB CDC console, or without one on the debug probe's UART,
+   again every 5 s for 40 s (a firmware still booting reads its console late);
 2. `picotool load -v -x --ser SERIAL`; a load that does not say OK fails;
 3. only if the console never answered: the boot ROM's reboot to BOOTSEL over the debug
    probe (`rp2xxx rom_api_call RB`, nothing written over SWD);
-4. it waits for the console to come back.
+4. it waits for the USB console to come back, and listens on the probe's UART: an image
+   with no USB console is reported with its boot log.
 
 Never ask anyone to press BOOTSEL. If a load fails verify with noisy reads, see
 [gotchas/psram-cs-stuck-noisy-flash](gotchas/psram-cs-stuck-noisy-flash.md).
@@ -39,6 +40,17 @@ Files on the card (a firmware with `frank_sd_mount()`): `frank put NA LOCAL /PAT
 a sum). Commands go out 16 bytes at a time: a UART console (a HID build's, through the
 probe) has a 32-byte FIFO and no flow control, and a longer line written at once lost its tail.
 
+## Release images (no USB console)
+
+A `-DFRANK_CONSOLE=uart` build has the native USB port as the host, so the bench reaches it
+through the debug probe's UART (the probe's TX and RX on the board's console UART pins, and
+`probe:` in bench.yaml). `frank flash`, `cmd`, `console`, `put` and `get` go there by
+themselves when the board has no USB console. Test the image that ships, not only the dev
+build: it holds the USB host as well and has less SRAM left.
+
+One probe may be listed for several boards. While another of them is on USB and the one
+asked for is not, the probe is taken to be on that other board and is not used.
+
 ## Watch
 
 - `frank watch DIR`: two frames 10 s apart: *changing*, *frozen* (identical: a hang) or *black*.
@@ -52,3 +64,9 @@ A frank-sdk firmware recovers by itself: the watchdog reboots it, safe mode prin
 crumb and the stall PCs (`arm-none-eabi-addr2line -f -e fw.elf PC`) for 8 s, then it
 enters BOOTSEL and `frank flash` works again. Three boots in a row that never reached
 `frank_boot_ok()` also end in BOOTSEL.
+
+A board that answers on no console: `frank debug M2 build-m2/fw.elf` samples both cores' PC
+over the probe's SWD, with the exception and the fault registers. It halts nothing and
+writes nothing, so it is safe on a running board too. RP2350 only.
+
+SWD silent ("cannot read IDR") at every speed: see [gotchas/swd-silent](gotchas/swd-silent.md).

@@ -18,7 +18,7 @@ clocks:
   flash_mhz: 126
   flash_rxdelay: 5
 console:
-  default: usb          # USB CDC on the native port: the bench has no probe UART on the M2
+  default: usb          # USB CDC on the native port; a release build's is the UART (the debug probe's, on the bench)
   uart: {inst: 0, tx: 0, rx: 1}   # shares GPIO0/1 with the PS/2 mouse
 usb: {native: host}     # keyboard/mouse host in release builds; CDC console in dev builds
 video:

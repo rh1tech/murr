@@ -2,7 +2,7 @@
 
 One lesson each: symptom, cause, fix, where it was found. Served by the frank-docs MCP (`gotchas`).
 
-- [The console is the board's own USB CDC, not the probe's UART](console-is-usb-cdc.md)
+- [A dev build's console is USB CDC, a release build's the probe's UART](console-is-usb-cdc.md)
 - [No DMA to or from PSRAM while video runs](dma-and-psram-during-video.md)
 - [Turning the HSTX off does not empty its FIFO](hstx-fifo-survives-disable.md)
 - [A reset can keep the clocks: lower the voltage only off the PLL](clk-sys-before-voltage.md)
@@ -13,6 +13,7 @@ One lesson each: symptom, cause, fix, where it was found. Served by the frank-do
 - [After a warm restart: XIP cache flushed, voltage back to 1.10 V](warm-reset-voltage-xip.md)
 - [Flash shipped with Quad Enable off](flash-quad-enable.md)
 - [picotool load fails verify: the PSRAM is stuck driving the bus](psram-cs-stuck-noisy-flash.md)
+- [SWD silent ("cannot read IDR") on a good wire](swd-silent.md)
 - [SDK 2.2 runs .preinit_array again on core 1](preinit-runs-on-core1.md)
 - [Interrupt handlers must not call into flash](irq-code-in-flash.md)
 - [A static inline called twice leaves SRAM for flash](sram-code-calls-flash-clone.md)
