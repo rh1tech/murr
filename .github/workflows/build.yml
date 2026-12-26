@@ -157,7 +157,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        firmware: [frank-idtech1, frank-war2]
+        firmware: [frank-idtech1, frank-nes]
     steps:
       - uses: actions/checkout@v4
         with: {path: frank-sdk}

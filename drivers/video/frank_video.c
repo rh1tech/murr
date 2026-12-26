@@ -507,7 +507,7 @@ static bool backend_mode(int w, int h) {
 #error "frank-sdk composite: clk_sys 504 MHz only (docs/gotchas/composite-504-only.md)"
 #endif
 #include "tv_rename.h"   /* the driver's graphics_* are tv_graphics_* */
-#include "graphics.h"
+#include "composite/graphics.h"   /* by its path: a firmware may have a graphics.h too */
 static uint8_t pal_rgb[256 * 3];
 static bool pal_set, tv_pal, started;
 static void apply_palette(void) {
