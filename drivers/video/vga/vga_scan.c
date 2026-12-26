@@ -596,8 +596,32 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
         uint32_t *d32 = (uint32_t *)(d + x0 * 4);
         uint32_t cnt = (n + xs - 1) / xs;
         if (cnt > avail) cnt = avail;
-        uint32_t o = 0;
-        for (uint32_t i = 0; i < cnt; i++) {
+        uint32_t o = 0, i = 0;
+        if (FMT(FRANK_PX_PAL8) && ln.fmt == FRANK_PX_PAL8) {   /* the common line: no format switch a pixel */
+            const uint8_t *src = (const uint8_t *)ln.px + s;
+            const uint32_t *const lw = m->l.lutw;
+            if (xs == 1) {
+                for (; i < cnt; i++) d32[i] = lw[src[i]];
+                o = i;
+            } else {
+                for (; o + 2 <= n && i < cnt; i++, o += 2) d32[o] = d32[o + 1] = lw[src[i]];
+            }
+        } else if (FMT(FRANK_PX_PAL4) && ln.fmt == FRANK_PX_PAL4 && !(s & 1)) {
+            const uint8_t *src = (const uint8_t *)ln.px + (s >> 1);
+            const uint32_t *const lw = m->l.lutw;
+            for (; o + 2 * xs <= n && i + 2 <= cnt; i += 2, o += 2 * xs) {
+                const uint32_t b = *src++, p = lw[b >> 4], q = lw[b & 15u];
+                if (xs == 1) d32[o] = p, d32[o + 1] = q;
+                else d32[o] = d32[o + 1] = p, d32[o + 2] = d32[o + 3] = q;
+            }
+        }
+        if (FMT(FRANK_PX_RGB444) && ln.fmt == FRANK_PX_RGB444 && xs == 1 && !(f & (FRANK_LINE_DIM | FRANK_LINE_DIM2))) {
+            const uint16_t *src = (const uint16_t *)ln.px + s;
+            const uint32_t *const pw = m->t.pwm;
+            for (; i < cnt; i++) d32[i] = pw[src[i] & 0xfff];
+            o = i;
+        }
+        for (; i < cnt; i++) {
             const uint32_t v = src_px(&ln, s + i);
             const uint32_t wv = palette ? m->l.lutw[v] : m->t.pwm[dim(v, f) & 0xfff];
             d32[o++] = wv;
@@ -614,6 +638,40 @@ static void VGA_O2 __not_in_flash_func(render)(uint8_t *d, uint32_t y) {
     if (!wide) {   /* only an odd window lands here: border, not a slow loop in SRAM */
         fill_px(d, x0, n, border8, borderw);
         return;
+    }
+#endif
+#if FRANK_VGA_SCAN_PWM
+    /* PWM palette lines at x1.5, x3 and x4: a pixel at a time below, an 800
+     * pixel line takes longer than it lasts (frank-ecat). The loop below does
+     * the few pixels left at the end. */
+    if (wide && palette && colour == FRANK_VGA_PWM && k == 0 && xs > 2 && FMT(FRANK_PX_PAL8) && ln.fmt == FRANK_PX_PAL8) {
+        uint32_t *d32 = (uint32_t *)(d + x0 * 4);
+        const uint32_t *const lw = m->l.lutw;
+        const uint8_t *src = (const uint8_t *)ln.px + s;
+        if (xs == FRANK_XSCALE_3_2) {
+            for (; o + 3 <= n && avail >= 2; o += 3, s += 2, avail -= 2, d32 += 3, src += 2) {
+                const uint32_t a = lw[src[0]], b = lw[src[1]];
+                d32[0] = a, d32[1] = a, d32[2] = b;
+            }
+        } else {
+            for (; o + xs <= n && avail; o += xs, s++, avail--, d32 += xs) {
+                const uint32_t a = lw[*src++];
+                d32[0] = a, d32[1] = a, d32[2] = a;
+                if (xs == 4) d32[3] = a;
+            }
+        }
+    }
+    if (wide && palette && colour == FRANK_VGA_PWM && k == 0 && xs > 2 && FMT(FRANK_PX_PAL4) && ln.fmt == FRANK_PX_PAL4 && !(s & 1)) {
+        uint32_t *d32 = (uint32_t *)(d + x0 * 4);
+        const uint32_t *const lw = m->l.lutw;
+        const uint8_t *src = (const uint8_t *)ln.px + (s >> 1);
+        const uint32_t two = xs == FRANK_XSCALE_3_2 ? 3 : 2 * xs;   /* a byte's two dots */
+        for (; o + two <= n && avail >= 2; o += two, s += 2, avail -= 2, d32 += two) {
+            const uint32_t b = *src++, p = lw[b >> 4], q = lw[b & 15u];
+            if (two == 3) d32[0] = p, d32[1] = p, d32[2] = q;
+            else if (two == 6) d32[0] = p, d32[1] = p, d32[2] = p, d32[3] = q, d32[4] = q, d32[5] = q;
+            else d32[0] = p, d32[1] = p, d32[2] = p, d32[3] = p, d32[4] = q, d32[5] = q, d32[6] = q, d32[7] = q;
+        }
     }
 #endif
     while (o < n && avail) {
@@ -928,10 +986,13 @@ void vga_scan_start(void) {
     dma_channel_configure((uint)dma_ctrl, &k, &dma_hw->ch[dma_data].read_addr, &tmpl_ptr[3], 1, false);
     if (!irq_set) {   /* on the calling core, once; shared: a firmware's other DMA may use DMA_IRQ_0 */
         irq_add_shared_handler(DMA_IRQ_0, dma_irq, PICO_SHARED_IRQ_HANDLER_HIGHEST_ORDER_PRIORITY);
+        irq_set_priority(DMA_IRQ_0, 0);
+        /* here only: a mode change from the other core comes through here too, and
+         * with the interrupt on both cores each counts the lines: the count
+         * stepped over v_total and the output stayed blank (frank-ecat) */
+        irq_set_enabled(DMA_IRQ_0, true);
         irq_set = true;
     }
-    irq_set_priority(DMA_IRQ_0, 0);
-    irq_set_enabled(DMA_IRQ_0, true);
     dma_hw->ints0 = 1u << dma_ctrl;
     dma_channel_set_irq0_enabled((uint)dma_ctrl, true);
     if (transport == VGA_SCAN_PIO) pio_sm_set_enabled(pio, (uint)sm, true);
